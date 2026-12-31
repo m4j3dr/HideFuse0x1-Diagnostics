@@ -1,8 +1,12 @@
-# HideFuse0x1 Diagnostics
+# Hide Fuse
 
-## فاحص الروت 1.1.1 · RootCheck
+مشروع مفتوح المصدر لتشخيص أجهزة أندرويد. يضم تطبيق فاحص الروت وإضافة اختيارية لقراءة مؤشرات Knox والإقلاع وSELinux.
 
-**[تنزيل التطبيق · Download RootCheck-1.1.1.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.1.1/RootCheck-1.1.1.apk)** · [المصدر · Source](apps/RootCheck/app) · [دليل البناء · Build guide](apps/README.md) · [SHA-256](apps/SHA256SUMS) · [MIT](LICENSE)
+An open-source Android diagnostics project with the RootCheck app and an optional shell module for checking Knox, boot status and SELinux.
+
+## تطبيق أندرويد · Android app
+
+**[تنزيل فاحص الروت · Download RootCheck-1.1.1.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.1.1/RootCheck-1.1.1.apk)** · [المصدر · Source](apps/RootCheck/app) · [دليل البناء · Build guide](apps/README.md) · [SHA-256](apps/SHA256SUMS) · [MIT](LICENSE)
 
 يجمع فاحص الروت فحص صلاحيات الروت ومؤشر ضمان Knox وتعارضات الإضافات في تطبيق واحد بواجهة عربية لأندرويد 9 فأحدث. يمكنك نسخ التقرير أو حفظه بصيغة PDF أو TXT.
 
