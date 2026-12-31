@@ -1,12 +1,10 @@
 package dev.majed.rootcheck;
 
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.*;
 
 final class Probe {
-    enum Status { NOT_RUN, GRANTED, UNAVAILABLE, DECLINED, NONROOT, TIMEOUT, INVALID, ERROR }
+    enum Status { NOT_RUN, GRANTED, UNAVAILABLE, BLOCKED, START_ERROR, DECLINED, EXITED, NONROOT, TIMEOUT, INVALID, ERROR }
     static final class Module {
         final String id, problem;
         final boolean disabled, pending;
@@ -32,12 +30,21 @@ final class Probe {
         String state(){ return pending? "بانتظار الإزالة":disabled? "معطّلة":"مفعّلة في الإعدادات"; }
     }
     final Status status;
+    final String code;
     final List<Module> modules;
     private final Map<String,String> fields;
     final int pending, disabled, flagged;
-    Probe(Status s) { this(s,new HashMap<>(),new ArrayList<>()); }
-    private Probe(Status s,Map<String,String> f, List<Module> m) {
-        status=s;fields=Collections.unmodifiableMap(f);
+    Probe(Status s) { this(s,s==Status.NOT_RUN || s==Status.GRANTED ? "" : "SU-"+s.name()); }
+    Probe(Status s,String code) { this(s,new HashMap<>(),new ArrayList<>(),code); }
+    static Probe identityOnly(boolean verifiedTwice,String code) {
+        Map<String,String> f=new HashMap<>();
+        f.put("uid","0");
+        if(verifiedTwice)f.put("euid","0");
+        return new Probe(Status.GRANTED,f,new ArrayList<>(),code);
+    }
+    boolean incomplete(){ return granted()&&!code.isEmpty(); }
+    private Probe(Status s,Map<String,String> f, List<Module> m,String diagnostic) {
+        code=diagnostic;status=s;fields=Collections.unmodifiableMap(f);
         int rm=0,off=0,bad=0;
         for(Module a:m) {
             if(a.pending) rm++;else if(a.disabled) off++;
@@ -84,6 +91,7 @@ final class Probe {
             if(f.containsKey(key))return invalid();
             String allowed;
             switch(key) {
+                case "verified":allowed="1";break;
                 case "uid":case "euid": allowed="[0-9]{1,10}";break;
                 case "se": allowed="Enforcing|Permissive|Disabled|";break;
                 case "policy":case "ready": allowed="[01]?";break;
@@ -99,11 +107,11 @@ final class Probe {
         if(!f.containsKey("uid"))return invalid();
         if(!"0".equals(f.get("uid")) || (f.containsKey("euid")&&!"0".equals(f.get("euid"))))
             return new Probe(Status.NONROOT);
-        for(String needed:new String[]{"ready","se","policy","data","reason","inventory"})
+        for(String needed:new String[]{"verified","ready","se","policy","data","reason","inventory"})
             if(!f.containsKey(needed))return invalid();
         if("unknown".equals(f.get("inventory")) && !items.isEmpty())return invalid();
         if(f.containsKey("staged")&&Integer.parseInt(f.get("staged"))>128)return invalid();
-        return new Probe(Status.GRANTED,f,items);
+        return new Probe(Status.GRANTED,f,items,"");
     }
     static String bounded(InputStream stream, int n) throws IOException {
         try (InputStream source=stream; ByteArrayOutputStream target=new ByteArrayOutputStream()){
@@ -115,29 +123,11 @@ final class Probe {
             return target.toString("UTF-8");
         }
     }
-    // The only permitted command is the unmodified signed resource. No parameters from intents.
+    // Only the fixed resource inside the signed APK is sent. Never accept commands from intents.
     static Probe run(android.content.res.Resources res) throws InterruptedException {
-        String check;
+        final String check;
         try { check=bounded(res.openRawResource(R.raw.diagnostic),12288); }
-        catch(Exception e){return new Probe(Status.ERROR);}
-        final Process proc;
-        try {
-            proc=new ProcessBuilder("su","-c",check).redirectError(new File("/dev/null")).start();
-        } catch(IOException | SecurityException e) {return new Probe(Status.UNAVAILABLE);}
-        FutureTask<String> output=new FutureTask<>(()->bounded(proc.getInputStream(),32768));
-        try {
-            proc.getOutputStream().close();
-            Thread t=new Thread(output,"result-reader");t.setDaemon(true);t.start();
-            if(!proc.waitFor(45, TimeUnit.SECONDS))return new Probe(Status.TIMEOUT);
-            if(proc.exitValue()!=0)return new Probe(Status.DECLINED);
-            return parse(output.get(2,TimeUnit.SECONDS));
-        } catch(InterruptedException e){throw e;}
-        catch(Exception e){return new Probe(Status.ERROR);}
-        finally{
-            if(proc.isAlive())proc.destroyForcibly();
-            output.cancel(true);
-            try{proc.getInputStream().close();}catch(IOException ignored){}
-            try{proc.getErrorStream().close();}catch(IOException ignored){}
-        }
+        catch(Exception e){return new Probe(Status.ERROR,"APP-SCRIPT");}
+        return SuSession.check(name -> new ProcessBuilder(name).start(),check,45000);
     }
 }

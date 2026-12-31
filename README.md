@@ -8,8 +8,8 @@ Three open-source Android diagnostic tools. Each app runs independently and asks
 
 | الأداة · Tool | التنزيل · Download | المصدر · Source |
 | --- | --- | --- |
-| فاحص الفيوز · FuseCheck | [FuseCheck-1.0.0.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.0.0/FuseCheck-1.0.0.apk) | [Java](apps/FuseCheck/app) |
-| فاحص الروت · RootCheck | [RootCheck-1.0.0.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.0.0/RootCheck-1.0.0.apk) | [Java + Shell](apps/RootCheck/app) |
+| فاحص الفيوز · FuseCheck | [FuseCheck-1.0.0.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.0.1/FuseCheck-1.0.0.apk) | [Java](apps/FuseCheck/app) |
+| فاحص الروت · RootCheck | [RootCheck-1.0.1.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.0.1/RootCheck-1.0.1.apk) | [Java + Shell](apps/RootCheck/app) |
 | إضافة التشخيص · Shell module | [HideFuse0x1-Diagnostics-v1.0.0.zip](./dist/HideFuse0x1-Diagnostics-v1.0.0.zip?raw=1) | [Shell](action.sh) |
 
 [دليل التطبيقين والبناء · App guide and build](apps/README.md) · [بصمات التطبيقين · SHA-256](apps/SHA256SUMS) · [Releases](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases)

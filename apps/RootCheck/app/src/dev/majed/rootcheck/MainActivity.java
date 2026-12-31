@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
     static final int BG=0xFF090E1D, PANEL=0xFF131C2F, EDGE=0xFF28364C, LIGHT=0xFFF4F8FD,
             GRAY=0xFFA7B9C9, SECOND=0xFFD6E1EB, TEAL=0xFFA2B5FF, INK=0xFF111C46,
             ICE=0xFF94CCFF, GOLD=0xFFFFC071, PINK=0xFFFF96A3;
-    static final String BRAND="Root Check";
+    static final String BRAND="Root Check", VERSION="1.0.1";
     private LinearLayout body;
     private ScrollView scroll;
     private boolean compact, big;
@@ -163,7 +163,7 @@ public final class MainActivity extends Activity {
         LinearLayout titles=box(false);
         TextView name=label("فاحص الروت",23,LIGHT,true); name.setAccessibilityHeading(true);
         add(titles,name,0);
-        TextView sub=latin(BRAND,13,GRAY);sub.setLetterSpacing(.045f);
+        TextView sub=latin(BRAND+"  ·  "+VERSION,13,GRAY);sub.setLetterSpacing(.045f);
         add(titles,sub,0);flex(row,titles);
         LinearLayout info=box(true);info.setGravity(Gravity.CENTER);glyph(info,INFO,SECOND,23);
         actionable(info,PANEL,24,EDGE,"عن الفحص والخصوصية",v->showInfo());
@@ -233,7 +233,7 @@ public final class MainActivity extends Activity {
         paragraph(v,"يفحص التطبيق حتى ١٢٨ مجلدًا في الموقع المعتاد لإضافات ماجيسك وكيرنل إس يو. يُراجع ملفات التعريف وعلامات التعطيل والإزالة دون تشغيل ملفات الإضافات.",GRAY);
         paragraph(v,"يعتمد التنبيه الذاتي للمساحة على حد تقريبي يبلغ ٢ جيبيبايت. يعتمد تنبيه الذاكرة على الحالة التي يبلّغ عنها أندرويد.",GRAY);
         paragraph(v,"لا يطلب التطبيق إذن الإنترنت، ولا يحفظ سجلًا للفحص. اختر مجلدًا محليًا لحفظ التقرير على هاتفك فقط.",MINT);
-        add(v,latin("Root Check    ·    1.0.0",13,TEAL),15);
+        add(v,latin(BRAND+"    ·    "+VERSION,13,TEAL),15);
         display(v,false);
     }
     private void askRoot(){
@@ -330,6 +330,14 @@ public final class MainActivity extends Activity {
             add(group,description,5);
         }
     }
+    private void openAppInfo() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package",getPackageName(),null)));
+        } catch(RuntimeException unavailable) {
+            message("افتح إعدادات الهاتف ثم التطبيقات ثم فاحص الروت.");
+        }
+    }
     private void showRows(Review r) {
         int tab=session.tab;
         if(tab==0){
@@ -340,12 +348,19 @@ public final class MainActivity extends Activity {
                 badge(totals,"تنبيهات",r.alerts,GOLD);gap(totals,8);
                 badge(totals,"مشكلات",r.errors,PINK);add(body,totals,11);
             }
-            for(Review.Row item:r.findings) field(card(10),item,true,false);
+            for(Review.Row item:r.findings) {
+                LinearLayout group=card(10);
+                field(group,item,true,false);
+                if((r.probe.status==Probe.Status.UNAVAILABLE||r.probe.status==Probe.Status.BLOCKED)
+                        &&item.value.equals(r.probe.code)){
+                    add(group,action("فتح معلومات التطبيق",INFO,false,v->openAppInfo()),10);
+                }
+            }
         } else if(tab==1) {
             LinearLayout intro=card(10);
             if(!r.probe.hasInventory()) {
                 add(intro,label("بيانات الإضافات غير متاحة",16,LIGHT,true),1);
-                paragraph(intro,r.probe.granted()?"تعذّرت قراءة مجلد الإضافات. راجع مدير الروت لمعرفة ما هو مثبت.":"يتطلب عرض الإضافات فحصًا معمّقًا ناجحًا بالروت.",GRAY);
+                paragraph(intro,r.probe.incomplete()?"تم تأكيد صلاحية الروت، لكن بيانات الإضافات لم تكتمل. أعد الفحص.":r.probe.granted()?"تعذّرت قراءة مجلد الإضافات. راجع مدير الروت لمعرفة ما هو مثبت.":"يتطلب عرض الإضافات فحصًا معمّقًا ناجحًا بالروت.",GRAY);
                 return;
             }
             add(intro,label("الإضافات المفحوصة  ·  "+r.probe.modules.size(),16,LIGHT,true),1);
@@ -389,7 +404,8 @@ public final class MainActivity extends Activity {
         final Review data=session.last;
         LinearLayout v=sheet("تصدير التقرير",EXPORT);
         paragraph(v,data.level()+"   ·   \u2066"+data.stamp("yyyy-MM-dd  HH:mm")+"\u2069",SECOND);
-        if(!data.probe.granted())paragraph(v,"لم يكتمل فحص الروت. سيحتوي التقرير على المعلومات المتاحة فقط.",GOLD);
+        if(data.probe.incomplete())paragraph(v,"تأكّدت صلاحية الروت. يتضمّن التقرير رمز توقّف الفحص الإضافي.",GOLD);
+        else if(!data.probe.granted())paragraph(v,"لم يكتمل فحص الروت. سيحتوي التقرير على المعلومات المتاحة فقط.",GOLD);
         paragraph(v,"يتضمّن التقرير النتائج والتوصيات وبيانات الجهاز ووقت الفحص. اختر PDF للطباعة أو TXT للنص القابل للنسخ.",GRAY);
         final CheckBox checkbox=new CheckBox(this);
         checkbox.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);

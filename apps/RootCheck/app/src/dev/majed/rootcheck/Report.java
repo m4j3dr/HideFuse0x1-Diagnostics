@@ -29,7 +29,7 @@ final class Report {
     static boolean latin(String s){return s.matches("[ -~]+");}
     static String isolate(String s){return latin(s)?"\u2066"+s+"\u2069":s;}
     String text() {
-        StringBuilder t=new StringBuilder("فاحص الروت  |  Root Check 1.0.0\n");
+        StringBuilder t=new StringBuilder("فاحص الروت  |  Root Check "+MainActivity.VERSION+"\n");
         t.append(date).append("  |  ").append(review.level()).append("\n");
         t.append(headline).append("\n").append(privacy).append("\n");
         for(Group g:groups) {
@@ -88,7 +88,7 @@ final class Report {
             p.setColor(0xFF5CE5C7);c.drawRect(554,21,558,58,p);
             at(c,layout("تقرير فحص الروت",280,18,Color.WHITE,true),260,13);
             at(c,layout(r.review.level(),280,10.5f,0xFFBECDF3,false),260,44);
-            en(c,"ROOT CHECK    /    1.0",36,33,13,Color.WHITE);
+            en(c,"ROOT CHECK    /    "+MainActivity.VERSION,36,33,13,Color.WHITE);
             en(c,r.date,36,54,10,0xFFBECDF3);
             int y=94;
             if(number==1) {

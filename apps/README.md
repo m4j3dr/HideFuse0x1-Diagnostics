@@ -1,8 +1,10 @@
 # فاحص الفيوز وفاحص الروت · Android apps
 
-[تنزيل التطبيقين · Download both APKs](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/tag/apps-v1.0.0) · [MIT](../LICENSE) · [SHA-256](SHA256SUMS)
+[تنزيل التطبيقين · Download both APKs](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/tag/apps-v1.0.1) · [MIT](../LICENSE) · [SHA-256](SHA256SUMS)
 
 ## العربية
+
+**تحديث فاحص الروت 1.0.1** — إذا منح مدير الروت الإذن ثم تعذّر إكمال فحص الإضافات، يعرض التطبيق نتيجة التحقق من الروت منفصلة عن حالة الفحص. يبيّن رمز التشخيص الفرق بين تعذّر تشغيل الأداة ورفض الإذن وانتهاء المهلة. ما زال فاحص الفيوز على الإصدار 1.0.0.
 
 التطبيقان مستقلان بواجهات عربية، ويعملان من أندرويد 9 فصاعدًا. اختر التطبيق الذي تحتاجه. لا تحتاج إلى تثبيت إضافة التشخيص لتشغيل أي منهما.
 
@@ -18,6 +20,8 @@
 - **الخصوصية** لا يطلب التطبيقان إذن الإنترنت. قد يتضمن التقرير طراز الجهاز وإصدار النظام. يستبعد فاحص الروت معرّفات الإضافات افتراضيًا. راجع ما تنسخه أو تحفظه قبل مشاركته.
 
 ## English
+
+**RootCheck 1.0.1** — If root access is confirmed and the module scan stops early, the app reports the two outcomes separately. Diagnostic codes distinguish launch errors, denied requests and timeouts. FuseCheck remains at 1.0.0.
 
 These standalone apps have Arabic interfaces and support Android 9 or later. Install either APK directly. The shell module is optional.
 

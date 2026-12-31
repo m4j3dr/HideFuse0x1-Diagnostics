@@ -36,14 +36,45 @@ final class Review {
                         "تطابقت هوية الأمر مع هوية العملية الفعلية." :
                         "نُفّذ أمر الروت بنجاح. تعذّر التحقق من مصدر ثانٍ لهوية العملية.");
                 break;
-            case UNAVAILABLE:add(FAIL,"الوصول إلى الروت","غير متاح","تعذّر بدء أداة su. تأكد من عمل مدير الروت ومن إتاحة الصلاحية لهذا التطبيق.");break;
-            case NONROOT:add(FAIL,"هوية العملية","دون صلاحية","لم يعمل الأمر بهوية الروت. راجع ملف الصلاحيات الخاص بفاحص الروت في المدير.");break;
-            case DECLINED:add(FAIL,"طلب الروت","لم يكتمل","قد يكون الطلب مرفوضًا أو توقف الأمر بخطأ. راجع قرار الإذن وسجل الطلب في مدير الروت.");break;
-            case TIMEOUT:add(WARN,"مدة الفحص","انتهت المهلة","لم يكتمل الطلب خلال ٤٥ ثانية. افتح مدير الروت وتحقق من نافذة الإذن ثم أعد المحاولة.");break;
-            case INVALID:case ERROR:add(WARN,"استجابة الروت","غير مكتملة","تعذّر التحقق من الاستجابة. أعد المحاولة بعد اكتمال تشغيل الجهاز.");break;
+            case UNAVAILABLE:
+                add(FAIL,"أداة الروت",p.code,
+                        "لم يجد التطبيق أمر su. تأكّد من السماح لفاحص الروت في المدير. إذا كنت تستخدم KernelSU، راجع خيار توافق SU أو أمر SU التقليدي إن وُجد.");
+                break;
+            case BLOCKED:
+                add(FAIL,"بدء تشغيل الأداة",p.code,
+                        "مُنع تشغيل su قبل استلام ردّ من مدير الروت. راجع صلاحية فاحص الروت في المدير، ثم أوقف التطبيق إجباريًا وافتحه من جديد.");
+                break;
+            case START_ERROR:
+                add(FAIL,"بدء تشغيل الأداة",p.code,
+                        "تعذّر بدء العملية. أغلق فاحص الروت وافتحه من جديد. إذا تكرّر الخطأ، أرسل رمز التشخيص.");
+                break;
+            case NONROOT:
+                add(FAIL,"هوية العملية",p.code,
+                        "عملت الأداة بهوية مختلفة عن الروت. راجع إعداد هوية المستخدم في ملف صلاحيات التطبيق داخل المدير.");
+                break;
+            case DECLINED:
+                add(FAIL,"طلب الصلاحية",p.code,
+                        "ورد ردّ بمنع الوصول. راجع قرار الإذن لفاحص الروت في سجل المدير قبل إعادة الفحص.");
+                break;
+            case EXITED:
+                add(FAIL,"خروج الأداة",p.code,
+                        "انتهت عملية su قبل تأكيد هوية الروت. راجع سجل المدير وقت الفحص لمعرفة سبب التوقف.");
+                break;
+            case TIMEOUT:
+                add(WARN,"مهلة طلب الإذن",p.code,
+                        "لم تصل نتيجة التحقق خلال ٤٥ ثانية. راجع نافذة طلب الإذن أو سجلّ المدير، ثم أعد الفحص.");
+                break;
+            case INVALID:case ERROR:
+                add(WARN,"استجابة الفحص",p.code,
+                        "لم تصل هوية صالحة للتحقق. أعد الفحص بعد اكتمال تشغيل الهاتف. إذا تكرّر الخطأ، أرسل رمز التشخيص.");
+                break;
             default:add(INFO,"الوصول إلى الروت","لم يُختبر","ابدأ الفحص المعمّق للتحقق من الصلاحية والإضافات وحالة الإقلاع.");
         }
-        if(p.granted()) {
+        if(p.incomplete()) {
+            add(WARN,"الفحص الإضافي",p.code,
+                    p.code.equals("SCAN-TIME")?"تأكّدت صلاحية الروت، ثم انتهت المهلة أثناء الفحص. أعد المحاولة بعد اكتمال الإقلاع.":
+                    "تأكّدت صلاحية الروت. لم تكتمل بقية البيانات، لذلك لم نعرض نتائج جزئية للإضافات.");
+        } else if(p.granted()) {
             String sel=p.policy();
             if(sel.equals("Enforcing"))add(OK,"سياسة SELinux",sel,"النظام يطبّق قيود الوصول.");
             else if(sel.equals("Permissive")||sel.equals("Disabled"))add(WARN,"سياسة SELinux",sel,"سياسة الحماية غير مُطبّقة بالكامل. راجع إعدادات النظام والنواة مع مطوّر الروم.");
@@ -89,6 +120,12 @@ final class Review {
         info("التخزين المتاح من الإجمالي",Device.usage(d.free,d.total));
         info("الذاكرة المتاحة من الإجمالي",Device.usage(d.ramFree,d.ramTotal));
         if(p.status==NOT_RUN) { title="جاهز للفحص";summary="اختبر صلاحية الروت وراجع حالة الإضافات والإقلاع."; }
+        else if(p.status==UNAVAILABLE) {title="أداة su غير متاحة";summary="إذا منحت الإذن للتو، أوقف فاحص الروت إجباريًا ثم افتحه من جديد."; }
+        else if(p.status==BLOCKED) {title="مُنع تشغيل الأداة";summary="توقّف الفحص قبل التحقق من الصلاحية."; }
+        else if(p.status==DECLINED) {title="رُفض الوصول";summary="توقّف الفحص دون تكرار طلب الإذن."; }
+        else if(p.status==TIMEOUT) {title="انتهت المهلة";summary="لم نتلقَّ نتيجة التحقق من صلاحية الروت."; }
+        else if(p.status==NONROOT) {title="الهوية ليست روت";summary="عمل أمر الفحص دون هوية الروت. لم تُفحص الإضافات."; }
+        else if(p.incomplete()) {title="الروت يعمل";summary="تأكّدت الصلاحية، لكن فحص الإضافات لم يكتمل."; }
         else if(!p.granted()) {title="تعذّر تأكيد الروت";summary="راجع نتيجة طلب الصلاحية. لم تُفحص الإضافات."; }
         else {
             title="الروت يعمل";
@@ -98,7 +135,7 @@ final class Review {
         }
     }
     String stamp(String format){return new SimpleDateFormat(format,Locale.US).format(new Date(phone.time));}
-    String level(){return probe.granted()?"فحص معمّق":probe.status==NOT_RUN?"فحص الجهاز":"فحص جزئي";}
+    String level(){return probe.incomplete()?"فحص جزئي":probe.granted()?"فحص معمّق":probe.status==NOT_RUN?"فحص الجهاز":"فحص جزئي";}
     List<Row> moduleRows(boolean names) {
         ArrayList<Row> rows=new ArrayList<>();
         int i=0;

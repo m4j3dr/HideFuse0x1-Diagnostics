@@ -144,8 +144,34 @@ public class ScreenTest {
     public void small()throws Exception{
         ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a=c.get();ScanSession s=field(a,"session",ScanSession.class);waitDone(s);
-        s.last=new Review(ReportTest.phone(),new Probe(Probe.Status.DECLINED));a.render();
+        s.last=new Review(ReportTest.phone(),new Probe(Probe.Status.DECLINED,"SU-DENIED"));a.render();
         snap(field(a,"scroll",ScrollView.class),"denied",640,1570);
+        c.pause().stop().destroy();
+    }
+    @Test @Config(qualifiers="ar-rSA-w360dp-h780dp-xhdpi")
+    public void helpAndPartialResult() throws Exception {
+        ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a=c.get(); ScanSession s=field(a,"session",ScanSession.class);waitDone(s);
+        View v=field(a,"scroll",ScrollView.class);
+        for(Probe p:new Probe[]{new Probe(Probe.Status.UNAVAILABLE,"SU-ENOENT"),new Probe(Probe.Status.BLOCKED,"SU-EACCES")}) {
+            s.last=new Review(ReportTest.phone(),p);a.render();
+            snap(v,p.code,720,1580);
+            assertTrue(new Report(s.last,false).text().contains(p.code));
+            click(v,"فتح معلومات التطبيق");
+            Intent intent=shadowOf(a).getNextStartedActivity();
+            assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,intent.getAction());
+            assertEquals("package:dev.majed.rootcheck",intent.getDataString());
+        }
+        s.last=new Review(ReportTest.phone(),Probe.identityOnly(true,"SCAN-TIME"));a.render();
+        snap(v,"partial",720,1580);
+        assertNull(find(v,"فتح معلومات التطبيق"));
+        String report=new Report(s.last,false).text();
+        assertTrue(report.contains("الروت يعمل"));
+        assertTrue(report.contains("UID 0"));
+        assertTrue(report.contains("SCAN-TIME"));
+        assertTrue(report.contains("1.0.1"));
+        assertFalse(report.contains("سياسة SELinux"));
+        assertFalse(report.contains("لم تظهر مشكلات"));
         c.pause().stop().destroy();
     }
 }

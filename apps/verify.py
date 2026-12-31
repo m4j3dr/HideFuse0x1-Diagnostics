@@ -1,4 +1,4 @@
-"""Compare APKs built from this source with the two signed 1.0.0 releases."""
+"""Compare APKs built from this source with the signed releases listed in SHA256SUMS."""
 import hashlib
 from pathlib import Path
 import sys

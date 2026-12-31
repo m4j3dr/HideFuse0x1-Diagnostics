@@ -7,11 +7,18 @@ if [ "$uid" != 0 ]; then
   exit 0
 fi
 
+second=
 while read -r key real effective rest; do
   case "$key" in
-    Uid:) printf 'euid=%s\n' "$effective"; break ;;
+    Uid:) second=$effective; printf 'euid=%s\n' "$effective"; break ;;
   esac
 done < /proc/self/status
+if [ -n "$second" ] && [ "$second" != 0 ]; then
+  printf 'end\n'
+  exit 0
+fi
+# From here onward a failure concerns diagnostics, not the grant.
+printf 'verified=1\n'
 
 printf 'se=%s\n' "$(/system/bin/getenforce)"
 enforced=''
@@ -120,3 +127,4 @@ elif [ ! -e "$stage" ] && [ -x /data/adb ]; then
   printf 'staged=0\n'
 fi
 printf 'end\n'
+exit 0

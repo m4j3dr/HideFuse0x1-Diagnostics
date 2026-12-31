@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as tmp:
     write("enforce","1")
     write("mounts","tmpfs /tmp tmpfs rw 0 0\ndisk /data ext4 rw,nosuid,nodev 0 0\n")
     def run():
-        t=subprocess.run(['/bin/sh','-c',fake],cwd=tmp,timeout=10,check=True,text=True,capture_output=True)
+        t=subprocess.run(['/bin/sh'],input=fake,cwd=tmp,timeout=10,check=True,text=True,capture_output=True)
         assert t.stderr=="", t.stderr
         assert "SECRET" not in t.stdout and "not_a_command" not in t.stdout
         return t.stdout
@@ -37,6 +37,10 @@ with tempfile.TemporaryDirectory() as tmp:
     pathlib.Path('work/data').write_text(result)
     for x in range(150):module("Module"+str(x))
     assert run().count("mod=")==128
+    write("status","Name: sh\nUid:\t0 10388 0 0\n")
+    assert run()=="RC/1\nuid=0\neuid=10388\nend\n"
+    write("status","Name: sh\n")
+    assert "verified=1\n" in run() and "euid=" not in run()
     fake=fake.replace("uid=$(printf 0)","uid=$(printf 1033)")
     assert run()=="RC/1\nuid=1033\nend\n"
     print("Shell fixtures passed, including non-root stop, malformed metadata, privacy, symlinks and 128-module cap")
