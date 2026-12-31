@@ -7,9 +7,14 @@ with tempfile.TemporaryDirectory() as tmp:
     fake=(base.replace('/system/bin/id -u','printf 0').replace('/proc/self/status','status').replace('/sys/fs/selinux/enforce','enforce')
         .replace('/system/bin/getenforce','printf Enforcing').replace('/system/bin/getprop sys.boot_completed','printf 1')
         .replace('/system/bin/getprop sys.boot.reason','printf reboot').replace('/system/bin/getprop ro.boot.bootreason','printf normal')
+        .replace('/system/bin/getprop ro.boot.warranty_bit','printf 0x1').replace('/system/bin/getprop ro.warranty_bit','printf 1')
+        .replace('/proc/bootconfig','bootcfg').replace('/proc/cmdline','params')
+        .replace('/system/bin/grep','/usr/bin/grep').replace('/system/bin/tr','/usr/bin/tr')
         .replace('/system/bin/head','/usr/bin/head').replace('/proc/mounts','mounts').replace('/data/adb','./testdata'))
     write("status","Name: sh\nUid:\t0 0 0 0\n")
     write("enforce","1")
+    write("bootcfg",'androidboot.serialno = "SECRET"\nandroidboot.warranty_bit = "0x01"\n')
+    write("params","androidboot.warranty_bit=1 other=SECRET\n")
     write("mounts","tmpfs /tmp tmpfs rw 0 0\ndisk /data ext4 rw,nosuid,nodev 0 0\n")
     def run():
         t=subprocess.run(['/bin/sh'],input=fake,cwd=tmp,timeout=10,check=True,text=True,capture_output=True)
@@ -35,6 +40,42 @@ with tempfile.TemporaryDirectory() as tmp:
         assert check in result, (check,result)
     print(result)
     pathlib.Path('work/data').write_text(result)
+    assert "knoxA=0x1\nknoxB=1\nknoxC=0x01\nknoxD=1\n" in result
+    module("AudioOne");module("AudioTwo");module("NoMount");module("Skin");module("SkinOld")
+    write("testdata/modules/AudioOne/system.prop","demo.tone=a\nsame.value=x\nwithin=b\nwithin=c\n")
+    write("testdata/modules/AudioTwo/system.prop","demo.tone=b\nsame.value=x\n")
+    write("testdata/modules/AudioOne/system/vendor/etc/audio.xml","one")
+    write("testdata/modules/AudioTwo/vendor/etc/audio.xml","two")
+    write("testdata/modules/AudioOne/initrc/sound.rc","service demo.sound /system/bin/SECRET\n")
+    write("testdata/modules/AudioTwo/system/etc/init/mix.rc","service demo.sound /vendor/bin/SECRET\n")
+    write("testdata/modules/NoMount/skip_mount","")
+    write("testdata/modules/NoMount/system/vendor/etc/audio.xml","ignored")
+    write("testdata/modules/NoMount/system.prop","same.value=x\n")
+    write("testdata/modules/OfflineMod/system.prop","hidden=SECRET\n")
+    write("testdata/modules/OldMod/system.prop","hidden=SECRET\n")
+    write("testdata/modules/Skin/system/fonts/.replace","")
+    write("testdata/modules/SkinOld/system/fonts/Header.ttf","old")
+    write("testdata/modules/Skin/system/etc/theme","x")
+    write("testdata/modules/SkinOld/system/etc/theme/night.xml","night")
+    write("testdata/modules/SkinOld/module.prop","id=Skin\nname=SECRET\nversionCode=5\n")
+    write("testdata/modules/Skin/service.sh","echo not_a_command; touch SHOULD_NOT_EXIST\n")
+    write("testdata/modules/GoodMod/system.prop","demo.inert=$(touch SHOULD_NOT_EXIST)\n")
+    (w/"testdata/modules/Blank/system.prop").symlink_to(w/"testdata/modules/OldMod/system.prop")
+    (w/"testdata/modules/Skin/system/redirect").symlink_to(w/"testdata/modules/AudioOne/system")
+    detail=run()
+    assert not (w/"SHOULD_NOT_EXIST").exists()
+    assert detail.count("svc=demo.sound\n")==2
+    assert detail.count("audio.xml\n")==2
+    assert detail.count("cfg=same.value=x\n")==3
+    assert detail.count("declared=Skin\n")==2
+    assert "replace=/system/fonts\n" in detail and "target=/system/fonts/Header.ttf\n" in detail
+    pathlib.Path('work/conflicts').write_text(detail)
+    write("testdata/modules/GoodMod/system.prop","x=y\n"*650)
+    overflow=run()
+    assert overflow.count("cfg=x=y\n")==640 and "scope=partial\n" in overflow
+    write("testdata/modules/GoodMod/system.prop","")
+    assert "SHOULD_NOT_EXIST" not in run()
+    print("Passed module comparison, skip flags, inert text, normalized paths, Knox filtering and record caps")
     for x in range(150):module("Module"+str(x))
     assert run().count("mod=")==128
     write("status","Name: sh\nUid:\t0 10388 0 0\n")

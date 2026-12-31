@@ -14,7 +14,8 @@ final class ScanSession {
     private MainActivity owner;
     private boolean stopped;
     boolean running,deep,saving,showAll;
-    int tab;
+    int tab,page,filter=-1;
+    boolean importing;
     Report pending;
     boolean wantsPdf;
     Review last;
@@ -31,7 +32,7 @@ final class ScanSession {
     void redraw(){if(owner!=null)owner.render();}
     void scan(boolean useRoot) {
         if(running||saving||pending!=null||stopped)return;
-        running=true;deep=useRoot;tab=0;showAll=false;redraw();
+        running=true;deep=useRoot;tab=0;page=0;filter=-1;showAll=false;redraw();
         worker.execute(()->{
             Probe result=new Probe(Probe.Status.NOT_RUN);
             if(useRoot){
@@ -39,10 +40,39 @@ final class ScanSession {
                 catch(InterruptedException ex){Thread.currentThread().interrupt();return;}
                 catch(RuntimeException ex){result=new Probe(Probe.Status.ERROR);}
             }
-            final Review done=new Review(Device.read(ctx),result);
+            Fuse.Bit[] plain;
+            try {plain=Fuse.basic();}
+            catch(InterruptedException ex){Thread.currentThread().interrupt();return;}
+            catch(RuntimeException ex){plain=new Fuse.Bit[]{Fuse.Bit.NONE,Fuse.Bit.NONE};}
+            final Review done=new Review(Device.read(ctx),result,new Fuse(plain,result),PlayCheck.read(ctx),null);
             ui.post(()->{
                 if(stopped)return;
                 running=false;last=done;redraw();
+            });
+        });
+    }
+    void evidence(Uri uri) {
+        if(stopped||running||saving||pending!=null||last==null||!last.probe.hasInventory())return;
+        final Review base=last;
+        running=importing=true;tab=3;page=0;filter=-1;redraw();
+        worker.execute(()->{
+            Review result=null;
+            try{
+                Conflict.Log log=null;
+                if(uri!=null){
+                    try(InputStream in=ctx.getContentResolver().openInputStream(uri)){
+                        log=Conflict.Log.read(in,base.probe);
+                    }
+                }
+                result=new Review(base.phone,base.probe,base.fuse,base.play,log);
+            }catch(IOException|RuntimeException invalid){ /* leave the previous snapshot intact */ }
+            final Review updated=result;
+            ui.post(()->{
+                if(stopped)return;
+                running=importing=false;
+                if(updated!=null)last=updated;
+                redraw();
+                if(updated==null&&owner!=null)owner.message("تعذّرت قراءة الملف. اختر سجلًا نصيًا بصيغة UTF-8 لا يتجاوز ١ ميبيبايت.");
             });
         });
     }

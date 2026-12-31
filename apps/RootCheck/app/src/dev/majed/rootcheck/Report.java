@@ -23,6 +23,9 @@ final class Report {
         date=data.stamp("yyyy-MM-dd  HH:mm");
         headline=data.probe.status==Probe.Status.NOT_RUN?PLAIN:data.title+"  ·  "+data.summary;
         groups.add(new Group(MAIN,data.findings));
+        if(data.probe.hasInventory())groups.add(new Group(ANALYSIS,data.analysis.reportRows(names)));
+        groups.add(new Group(KNOX,data.fuse.rows()));
+        groups.add(new Group(PLAY,data.play.rows()));
         groups.add(new Group(SYSTEM,data.device));
         if(!data.probe.modules.isEmpty())groups.add(new Group(MODULES,data.moduleRows(names)));
     }

@@ -81,4 +81,89 @@ public class ReportTest {
         try(FileOutputStream o=new FileOutputStream("work/report.pdf")){new Report(sample(),false).save(o,true);}
         assertTrue(Files.size(Paths.get("work/report.pdf"))>2000);
     }
+    static String conflictData()throws Exception {return Files.readString(Paths.get("work/conflicts"));}
+    static Conflict.Log decode(String s,Probe p)throws Exception{
+        return Conflict.Log.read(new ByteArrayInputStream(s.getBytes("UTF-8")),p);
+    }
+    @Test public void signalsAndRedaction() throws Exception {
+        Probe p=Probe.parse(conflictData());
+        assertTrue(p.granted());assertEquals(14,p.modules.size());
+        Conflict a=new Conflict(p,null);
+        assertEquals(12,a.active);assertEquals(12,a.scanned);assertEquals(2,a.excluded);
+        assertEquals(1,a.agreements);assertTrue(a.partial);
+        Set<Conflict.Kind> kinds=new HashSet<>();
+        for(Conflict.Issue i:a.issues){
+            kinds.add(i.kind);
+            for(int n:i.owners)assertTrue(p.modules.get(n).enabled());
+            if(i.kind==Conflict.Kind.FILE){
+                assertEquals(2,i.owners.size());assertTrue(i.samples.contains("/vendor/etc/audio.xml"));
+                assertTrue(i.participants(true,3).contains("AudioOne"));
+                assertTrue(i.participants(true,3).contains("AudioTwo"));
+            }
+        }
+        for(Conflict.Kind k:Conflict.Kind.values())if(!k.log())assertTrue(k.name(),kinds.contains(k));
+        String path="/data/adb/modules/AudioOne/service.sh: ";
+        Conflict.Log l=decode(path+"line 4: syntax error SECRET\n"+
+                path+"syntax error\n"+path+"exec format error\n"+path+"x: permission denied\n"+
+                path+"another: not found\n"+"/data/adb/modules/OfflineMod/service.sh: not found\n"+
+                "/data/adb/modules/Unknown/service.sh: not found\n"+"/data/adb/modules/AudioOne/service.sh.bak: not found\n"+
+                "/data/adb/modules/AudioOneX/service.sh: permission denied\n"+"No such file\n"+
+                path+"/data/adb/modules/AudioTwo/service.sh: syntax error\n",p);
+        assertEquals(5,l.lines);
+        Review r=new Review(phone(),p,new Fuse(new Fuse.Bit[]{Fuse.Bit.ZERO,Fuse.Bit.NONE},p),new PlayCheck("مفعّل","مفعّل"),l);
+        assertEquals(4,r.analysis.logged);assertTrue(r.analysis.issues.get(0).kind.log());
+        for(boolean include:new boolean[]{false,true}){
+            String text=new Report(r,include).text();
+            for(String secret:new String[]{"SECRET","demo.sound","demo.tone","Header.ttf","SHOULD_NOT_EXIST","/data/adb/","audio.xml"})
+                assertFalse(secret,text.contains(secret));
+            assertTrue(text.contains("قراءات متعارضة"));assertTrue(text.contains("Play Integrity"));
+            for(Probe.Module m:p.modules)assertEquals(include,text.contains(m.id));
+        }
+        try(FileOutputStream out=new FileOutputStream("work/conflicts.pdf")){new Report(r,false).save(out,true);}
+    }
+    @Test public void fuseEvidence() throws Exception {
+        for(String s:new String[]{"0","0x0","0x00","\"0\""," 0X000 "})assertEquals(Fuse.Bit.ZERO,Fuse.Bit.parse(s));
+        for(String s:new String[]{"1","0x01","0X1","01","\"1\""})assertEquals(Fuse.Bit.ONE,Fuse.Bit.parse(s));
+        for(String s:new String[]{"11","2","0x10","0x","-1","0 1","garbage"})assertEquals(Fuse.Bit.INVALID,Fuse.Bit.parse(s));
+        Fuse.Bit[] none={Fuse.Bit.NONE,Fuse.Bit.NONE};
+        String raw=data();
+        Probe p=Probe.parse(raw);assertTrue(p.granted());
+        assertEquals(Fuse.Bit.ONE,new Fuse(none,p).result);
+        assertEquals(4,new Fuse(none,p).count);
+        assertEquals(Fuse.Bit.CONFLICT,new Fuse(new Fuse.Bit[]{Fuse.Bit.ZERO,Fuse.Bit.ONE},p).result);
+        assertEquals(Fuse.Bit.CONFLICT,new Fuse(none,Probe.parse(raw.replace("knoxC=0x01","knoxC=1\nknoxC=0"))).result);
+        assertEquals(Fuse.Bit.INVALID,new Fuse(none,Probe.parse(raw.replace("knoxB=1","knoxB=invalid"))).result);
+        assertEquals(Fuse.Bit.NONE,new Fuse(none,new Probe(Probe.Status.NOT_RUN)).result);
+        assertEquals(Fuse.Bit.ZERO,new Fuse(new Fuse.Bit[]{Fuse.Bit.ZERO,Fuse.Bit.NONE},new Probe(Probe.Status.DECLINED)).result);
+        assertEquals(Fuse.Bit.NONE,new Fuse(none,Probe.parse(raw.replaceAll("knox[A-D]=.*\\n",""))).result);
+    }
+    @Test public void falsePositivesAndInvalidRecords()throws Exception {
+        String h=data().split("mod=")[0],f="inventory=ok\nend\n";
+        String first="mod=Music|0|0|ok\ncfg=shared=ok\nreplace=/system/a\nscope=ok\n";
+        String next="mod=MusicPlus|0|0|ok\ncfg=shared=ok\ntarget=/system/album/item\nscope=ok\n";
+        String off="mod=Other|1|0|ok\n";
+        Probe p=Probe.parse(h+first+next+off+f);
+        assertTrue(p.granted());Conflict a=new Conflict(p,null);assertFalse(a.partial);
+        assertTrue(a.issues.isEmpty());assertEquals(1,a.agreements);
+        for(String row:new String[]{"target=/system/../bad","target=/data/private","cfg=bad value","svc=bad space","svc=","scope=unexpected","replace=/system/s/./etc"})
+            assertFalse(Probe.parse(h+"mod=A|0|0|ok\n"+row+"\n"+f).granted());
+        for(String prefix:new String[]{first,off,""})
+            assertFalse(Probe.parse(h+prefix+"cfg=shared=other\n"+f).granted());
+        assertFalse(Probe.parse(h+first+first+f).granted());
+        for(String input:new String[]{"%PDF ..","a\u0000b","x".repeat(1024*1024+1)})
+            try{decode(input,p);fail();}catch(IOException expected){}
+    }
+    @Test public void scaleLimits()throws Exception{
+        StringBuilder t=new StringBuilder(data().split("mod=")[0]);
+        for(int i=0;i<120;i++){
+            t.append("mod=Unit"+i+"|0|0|ok\n");
+            for(int j=0;j<30;j++)t.append("target=/system/etc/folder"+j+"/item.xml\n");
+            t.append("scope=ok\n");
+        }
+        t.append("inventory=ok\nend\n");
+        Probe p=Probe.parse(t.toString());
+        assertTrue(p.hasInventory());Conflict a=new Conflict(p,null);
+        assertEquals(3600,a.paths);assertEquals(1,a.issues.size());
+        assertEquals(30,a.issues.get(0).count);assertEquals(120,a.issues.get(0).owners.size());
+    }
 }

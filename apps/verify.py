@@ -1,4 +1,4 @@
-"""Compare APKs built from this source with the signed releases listed in SHA256SUMS."""
+"""Compare a local RootCheck build with the original signed release."""
 import hashlib
 from pathlib import Path
 import sys
@@ -19,24 +19,25 @@ def payload(path):
 
 def main(folder):
     checksums = (HERE / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
-    if len(checksums) != 2:
-        raise SystemExit("Expected two release checksums")
-    for row in checksums:
-        expected, filename = row.split()
-        name = filename.split("-")[0]
-        released = folder / filename
-        if hashlib.sha256(released.read_bytes()).hexdigest() != expected:
-            raise SystemExit(f"SHA-256 mismatch for {filename}")
-        official = payload(released)
-        local = payload(HERE / name / "out" / f"{name}-unsigned.apk")
-        mismatch = sorted(k for k in official.keys() | local.keys()
-                          if official.get(k) != local.get(k))
-        if mismatch:
-            raise SystemExit(f"{filename} payload differs in {mismatch}")
-        print(f"{filename} OK. SHA-256 and all {len(local)} application entries match.")
+    if len(checksums) != 1:
+        raise SystemExit("Expected a single RootCheck checksum")
+    expected, filename = checksums[0].split()
+    name = "RootCheck"
+    if not filename.startswith("RootCheck-") or Path(filename).name != filename:
+        raise SystemExit("Unexpected APK name")
+    released = folder / filename
+    if hashlib.sha256(released.read_bytes()).hexdigest() != expected:
+        raise SystemExit(f"SHA-256 mismatch for {filename}")
+    official = payload(released)
+    local = payload(HERE / name / "out" / f"{name}-unsigned.apk")
+    mismatch = sorted(k for k in official.keys() | local.keys()
+                      if official.get(k) != local.get(k))
+    if mismatch:
+        raise SystemExit(f"{filename} payload differs in {mismatch}")
+    print(f"{filename} OK. SHA-256 and all {len(local)} application entries match.")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: python3 apps/verify.py DIRECTORY_WITH_SIGNED_APKS")
+        raise SystemExit("Usage: python3 apps/verify.py DIRECTORY_WITH_SIGNED_APK")
     main(Path(sys.argv[1]))

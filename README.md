@@ -1,34 +1,32 @@
 # HideFuse0x1 Diagnostics
 
-**فاحص الفيوز وفاحص الروت وإضافة التشخيص** · [MIT](LICENSE)
+## فاحص الروت 1.1.0 · RootCheck
 
-ثلاث أدوات مفتوحة المصدر لفحص أندرويد. يمكنك تثبيت كل تطبيق على حدة. تعمل الفحوص العادية دون روت، ويطلب الفحص المعمّق إذنك قبل البدء.
+**[تنزيل التطبيق · Download RootCheck-1.1.0.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.1.0/RootCheck-1.1.0.apk)** · [المصدر · Source](apps/RootCheck/app) · [دليل البناء · Build guide](apps/README.md) · [SHA-256](apps/SHA256SUMS) · [MIT](LICENSE)
 
-Three open-source Android diagnostic tools. Each app runs independently and asks for consent before requesting root for a deep scan.
+يجمع فاحص الروت الآن فحص صلاحيات الروت ومؤشر ضمان Knox وتعارضات الإضافات في تطبيق واحد. اضغط **فحص الفيوز** في الشاشة الرئيسية لمقارنة القراءات. يمكنك نسخ التقرير أو حفظه بصيغة PDF أو TXT.
 
-| الأداة · Tool | التنزيل · Download | المصدر · Source |
-| --- | --- | --- |
-| فاحص الفيوز · FuseCheck | [FuseCheck-1.0.0.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.0.1/FuseCheck-1.0.0.apk) | [Java](apps/FuseCheck/app) |
-| فاحص الروت · RootCheck | [RootCheck-1.0.1.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.0.1/RootCheck-1.0.1.apk) | [Java + Shell](apps/RootCheck/app) |
-| إضافة التشخيص · Shell module | [HideFuse0x1-Diagnostics-v1.0.0.zip](./dist/HideFuse0x1-Diagnostics-v1.0.0.zip?raw=1) | [Shell](action.sh) |
+**للتحديث من 1.0.1** ثبّت ملف APK أعلاه فوق فاحص الروت الحالي. إذا كان لديك تطبيق الفيوز المستقل، يمكنك إزالته يدويًا بعد التحديث. تعمل الفحوص الأساسية دون روت، ويطلب الفحص المعمّق موافقتك. يدعم التطبيق أندرويد 9 فأحدث وواجهته بالعربية.
 
-[دليل التطبيقين والبناء · App guide and build](apps/README.md) · [بصمات التطبيقين · SHA-256](apps/SHA256SUMS) · [Releases](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases)
+RootCheck now checks root access, the Knox Warranty Bit and potential module conflicts in one Android app. Tap **فحص الفيوز** on the home screen to compare readings. Copy the report or export it as PDF or TXT.
 
-## تطبيقات أندرويد · Android apps
+**Upgrading from 1.0.1** — Install the APK above over your existing RootCheck installation. You can then uninstall the separate fuse app manually. Basic checks work without root. A deep scan requires your consent. The interface is in Arabic and supports Android 9 or later.
 
-| فاحص الفيوز · FuseCheck | فاحص الروت · RootCheck |
+| نتائج الفحص · Scan results | فحص الفيوز · Knox readings |
 | :---: | :---: |
-| <img src="apps/screens/FuseCheck.png" width="296" alt="فاحص الفيوز يعرض تعارضًا بين قراءتين"> | <img src="apps/screens/RootCheck.png" width="296" alt="فاحص الروت يعرض نتائج الفحص المعمّق"> |
-| يقارن مؤشرات ضمان Knox وينبّهك عند تعارضها. | يفحص صلاحية الروت والإضافات ويدعم تقارير PDF وTXT. |
-| Compares Knox readings and flags conflicts. | Reviews root access and module metadata, with PDF and TXT export. |
+| <img src="apps/screens/RootCheck.png" width="296" alt="نتائج فاحص الروت مع زر فحص الفيوز على الشاشة الرئيسية"> | <img src="apps/screens/Knox.png" width="296" alt="مقارنة قراءات Knox المتعارضة من داخل فاحص الروت"> |
 
-الواجهتان بالعربية، وتتطلبان أندرويد 9 أو أحدث. تعرض الصور بيانات اختبار محاكية. لا تثبت القراءات البرمجية حالة الفيوز المادي. راجع التقرير قبل مشاركته.
+تعرض الصور بيانات محاكاة. تعكس القراءات ما يبلّغ عنه أندرويد، ولا تؤكد حالة الفيوز المادي أو تغيّرها.
 
-Both apps have Arabic interfaces and require Android 9 or newer. Screenshots show simulated data. Software readings cannot certify the physical eFuse. Review reports before sharing.
+Screenshots use simulated data. The readings reflect what Android reports. They cannot verify or change the physical eFuse.
+
+[كل الإصدارات · All releases](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases)
 
 ---
 
 ## إضافة التشخيص · Shell module
+
+[تنزيل الإضافة الاختيارية · Download optional module](./dist/HideFuse0x1-Diagnostics-v1.0.0.zip?raw=1) · [المصدر · Source](action.sh)
 
 [العربية](#arabic) · [English](#english) · **v1.0.0**
 

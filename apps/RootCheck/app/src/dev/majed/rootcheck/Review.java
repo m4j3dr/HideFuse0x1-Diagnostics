@@ -15,7 +15,11 @@ final class Review {
             return severity==FAIL ? "مشكلة" : severity==WARN?"تنبيه":severity==OK?"سليم":"معلومة";
         }
     }
+    static final String ANALYSIS="تعارضات الإضافات", KNOX="فحص الفيوز", PLAY="جاهزية Google Play";
     final Probe probe;
+    final Conflict analysis;
+    final Fuse fuse;
+    final PlayCheck play;
     final Device phone;
     final List<Row> findings=new ArrayList<>(), device=new ArrayList<>();
     final String title, summary;
@@ -29,7 +33,12 @@ final class Review {
     static final String CAUTION="علامات الإضافات توضّح إعداداتها فقط. لا تثبت تحميلها أو وجود تعارض بينها.";
     static final String PLAIN="لم يُطلب الروت. الفحص الحالي يقتصر على بيانات الجهاز المتاحة.";
     Review(Device d,Probe p) {
-        probe=p;phone=d;
+        this(d,p,new Fuse(new Fuse.Bit[]{Fuse.Bit.NONE,Fuse.Bit.NONE},p),
+                new PlayCheck("غير معروف","غير معروف"),null);
+    }
+    Review(Device d,Probe p,Fuse knox,PlayCheck services,Conflict.Log log) {
+        probe=p;phone=d;fuse=knox;play=services;
+        analysis=new Conflict(p,log);
         switch(p.status) {
             case GRANTED:
                 add(OK,"صلاحية الروت","UID 0",p.get("euid").equals("0") ?
@@ -96,6 +105,9 @@ final class Review {
             }
             if(p.hasInventory()){
                 int n=p.modules.size(),active=n-p.disabled-p.pending;
+                boolean attention=!analysis.issues.isEmpty()||analysis.partial;
+                add(attention?WARN:active==0?INFO:OK,ANALYSIS,analysis.issues.isEmpty()?analysis.partial?"فحص جزئي":active==0?"لا عناصر":"لا تداخل ظاهر":
+                    "للمراجعة "+analysis.issues.size(),analysis.summary());
                 add(p.flagged>0?WARN:OK,"ملفات الإضافات",p.flagged>0?"للمراجعة "+p.flagged:"فُحص "+n,
                         p.flagged>0?"راجع الإضافات المميزة في تبويب الإضافات وتحقّق من حزمها الأصلية.":
                         "لم تظهر مشاكل في بنية ملفات التعريف التي أمكن فحصها.");
@@ -108,6 +120,7 @@ final class Review {
                 add(INFO,"تغييرات معلّقة",staged.isEmpty()?"إزالة معلّقة":"مجلدات التجهيز "+(staged.equals("128")?"128+":staged),
                         "راجع العمليات المعلّقة في مدير الروت قبل إعادة التشغيل. لا تُعد هذه العلامات عطلًا بمفردها.");
         }
+        if(fuse.warn())add(WARN,KNOX,Fuse.label(fuse.result),fuse.description());
         if(d.free>=0 && d.total>0 && d.free<=d.total) {
             boolean low=d.free<2L*1024*1024*1024;
             add(low?WARN:OK,"مساحة التخزين",Device.storage(d.free),
@@ -119,7 +132,7 @@ final class Review {
         info("معمارية المعالج",d.arch);info("إصدار النواة",d.kernel);info("مدة التشغيل",d.uptime());
         info("التخزين المتاح من الإجمالي",Device.usage(d.free,d.total));
         info("الذاكرة المتاحة من الإجمالي",Device.usage(d.ramFree,d.ramTotal));
-        if(p.status==NOT_RUN) { title="جاهز للفحص";summary="اختبر صلاحية الروت وراجع حالة الإضافات والإقلاع."; }
+        if(p.status==NOT_RUN) { title="جاهز للفحص";summary="اختر الفحص المعمّق لمقارنة الإضافات وقراءات الفيوز."; }
         else if(p.status==UNAVAILABLE) {title="أداة su غير متاحة";summary="إذا منحت الإذن للتو، أوقف فاحص الروت إجباريًا ثم افتحه من جديد."; }
         else if(p.status==BLOCKED) {title="مُنع تشغيل الأداة";summary="توقّف الفحص قبل التحقق من الصلاحية."; }
         else if(p.status==DECLINED) {title="رُفض الوصول";summary="توقّف الفحص دون تكرار طلب الإذن."; }
@@ -129,20 +142,24 @@ final class Review {
         else if(!p.granted()) {title="تعذّر تأكيد الروت";summary="راجع نتيجة طلب الصلاحية. لم تُفحص الإضافات."; }
         else {
             title="الروت يعمل";
-            if(errors+alerts>0)summary="عدد البنود التي تحتاج إلى مراجعة "+(errors+alerts)+".";
+            if(!analysis.issues.isEmpty())summary="راجع تبويب التعارضات. عدد النتائج "+analysis.issues.size()+".";
+            else if(errors+alerts>0)summary="عدد البنود التي تحتاج إلى مراجعة "+(errors+alerts)+".";
             else if(!p.hasInventory())summary="نجح طلب الصلاحية. تعذّر فحص مجلد الإضافات.";
             else summary="لم تظهر مشكلات في الفحوص المتاحة.";
         }
     }
     String stamp(String format){return new SimpleDateFormat(format,Locale.US).format(new Date(phone.time));}
-    String level(){return probe.incomplete()?"فحص جزئي":probe.granted()?"فحص معمّق":probe.status==NOT_RUN?"فحص الجهاز":"فحص جزئي";}
+    String level(){return probe.incomplete()||analysis.partial?"فحص جزئي":probe.granted()?"فحص معمّق":probe.status==NOT_RUN?"فحص الجهاز":"فحص جزئي";}
     List<Row> moduleRows(boolean names) {
         ArrayList<Row> rows=new ArrayList<>();
         int i=0;
         for(Probe.Module m:probe.modules){
             i++;
-            rows.add(new Row(m.needsReview()?WARN:INFO,
-                    names&&!m.id.equals("?")?m.id:"الإضافة "+i,m.state(),m.detail()));
+            int issues=analysis.involvement[i-1];
+            String note=issues>0?" نتائج مرتبطة بها في تبويب التعارضات "+issues+".":"";
+            if(m.enabled()&&!m.scope.equals("ok"))note+=" لم يكتمل فحص جميع ملفاتها.";
+            rows.add(new Row(issues>0||m.needsReview()?WARN:INFO,
+                    names&&!m.id.equals("?")?m.id:"الإضافة "+i,m.state(),m.detail()+note));
         }
         return rows;
     }

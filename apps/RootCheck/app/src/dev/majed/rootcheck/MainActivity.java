@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
     static final int BG=0xFF090E1D, PANEL=0xFF131C2F, EDGE=0xFF28364C, LIGHT=0xFFF4F8FD,
             GRAY=0xFFA7B9C9, SECOND=0xFFD6E1EB, TEAL=0xFFA2B5FF, INK=0xFF111C46,
             ICE=0xFF94CCFF, GOLD=0xFFFFC071, PINK=0xFFFF96A3;
-    static final String BRAND="Root Check", VERSION="1.0.1";
+    static final String BRAND="Root Check", VERSION="1.1.0";
     private LinearLayout body;
     private ScrollView scroll;
     private boolean compact, big;
@@ -230,7 +230,7 @@ public final class MainActivity extends Activity {
     private void showInfo(){
         LinearLayout v=sheet("عن الفحص والخصوصية",INFO);
         paragraph(v,"تتحقق الأداة من صلاحية الروت لهذا التطبيق فقط. نجاح الطلب لا يضمن حصول تطبيق آخر على الصلاحية.",SECOND);
-        paragraph(v,"يفحص التطبيق حتى ١٢٨ مجلدًا في الموقع المعتاد لإضافات ماجيسك وكيرنل إس يو. يُراجع ملفات التعريف وعلامات التعطيل والإزالة دون تشغيل ملفات الإضافات.",GRAY);
+        paragraph(v,"يفحص التطبيق حتى ١٢٨ مجلدًا في الموقع المعتاد لإضافات ماجيسك وكيرنل إس يو. يقارن مسارات الملفات والإعدادات وتعريفات الخدمات دون تشغيل ملفات الإضافات. ولا يقرأ سجلًا إلا إذا اخترت ملفًا بنفسك.",GRAY);
         paragraph(v,"يعتمد التنبيه الذاتي للمساحة على حد تقريبي يبلغ ٢ جيبيبايت. يعتمد تنبيه الذاكرة على الحالة التي يبلّغ عنها أندرويد.",GRAY);
         paragraph(v,"لا يطلب التطبيق إذن الإنترنت، ولا يحفظ سجلًا للفحص. اختر مجلدًا محليًا لحفظ التقرير على هاتفك فقط.",MINT);
         add(v,latin(BRAND+"    ·    "+VERSION,13,TEAL),15);
@@ -239,7 +239,7 @@ public final class MainActivity extends Activity {
     private void askRoot(){
         if(session.running||session.saving)return;
         LinearLayout card=sheet("الإذن بالفحص المعمّق",SHIELD);
-        paragraph(card,"سيطلب فاحص الروت صلاحية المدير للتحقق من الهوية الفعلية وحالة الحماية والإقلاع، وقراءة ملفات تعريف الإضافات.",SECOND);
+        paragraph(card,"سيطلب فاحص الروت صلاحية المدير للتحقق من الهوية الفعلية وحالة الحماية والإقلاع، ومؤشر ضمان Knox. سيقارن ملفات الإضافات ومساراتها وقيم الإعدادات وتعريفات الخدمات محليًا.",SECOND);
         paragraph(card,"هذه صلاحية واسعة. اختر السماح لمرة واحدة إن كان مدير الروت يتيح ذلك.",GOLD);
         paragraph(card,"الفحص للقراءة فقط. لن يعطّل الإضافات أو يغيّر إعدادات النظام.",MINT);
         display(card,true);
@@ -251,8 +251,8 @@ public final class MainActivity extends Activity {
         boolean busy=session.running||data==null;
         boolean grant=!busy&&data.probe.granted();
         int accent=busy||data.probe.status==Probe.Status.NOT_RUN ? TEAL : !grant?GOLD: MINT;
-        String title=busy?(session.deep?"جارٍ فحص الروت":"جارٍ التحضير"):data.title;
-        String desc=busy?(session.deep?"تابع طلب الإذن في مدير الروت. المهلة ٤٥ ثانية.":"نقرأ بيانات جهازك الأساسية."):data.summary;
+        String title=busy?(session.importing?"تحديث الأدلة":session.deep?"جارٍ فحص الروت":"جارٍ التحضير"):data.title;
+        String desc=busy?(session.importing?"تجري مطابقة أخطاء التشغيل مع الإضافات.":session.deep?"تابع طلب الإذن في مدير الروت. المهلة ٤٥ ثانية.":"نقرأ بيانات جهازك الأساسية."):data.summary;
         LinearLayout panel=box(false);
         GradientDrawable field=new GradientDrawable(GradientDrawable.Orientation.BL_TR,
                 new int[]{mix(0xFF101831,accent,13),0xFF15203C,0xFF192745});
@@ -295,19 +295,161 @@ public final class MainActivity extends Activity {
         else {put(row,deep,0,WRAP,1.68f,0);gap(row,10);put(row,save,0,WRAP,1,0);}
         add(body,row,13);
     }
+    private static final int OPEN_LOG=804;
+    private void switchTab(int tab) {
+        session.tab=tab;session.page=0;session.filter=-1;session.showAll=false;
+        render();scroll.scrollTo(0,0);
+    }
+    private LinearLayout quick(String name,String status,int icon,int tone,View.OnClickListener listener){
+        LinearLayout tile=box(true);pad(tile,compact?9:13,10);tile.setMinimumHeight(dp(67));
+        actionable(tile,PANEL,16,EDGE,name,listener);
+        glyph(tile,icon,tone,21);gap(tile,7);
+        LinearLayout content=box(false);
+        add(content,label(name,compact?12.5f:13.5f,LIGHT,true),0);
+        TextView result=Report.latin(status)?latin(status,13,tone):label(status,12.5f,tone,false);
+        add(content,result,2);flex(tile,content);
+        return tile;
+    }
+    private void quickChecks(Review r){
+        LinearLayout group=box(!big);
+        LinearLayout fuse=quick("فحص الفيوز",Fuse.label(r.fuse.result),CHIP,r.fuse.warn()?GOLD:ICE,v->showFuse());
+        LinearLayout play=quick("سلامة Google Play","التحقق الرسمي",SHIELD,TEAL,v->showPlay());
+        if(big){add(group,fuse,0);add(group,play,7);}
+        else {
+            put(group,fuse,0,WRAP,1,0);gap(group,9);put(group,play,0,WRAP,1,0);
+        }
+        add(body,group,10);
+    }
+    private void showFuse(){
+        if(session.running||session.last==null)return;
+        Fuse fuse=session.last.fuse;
+        LinearLayout v=sheet("فحص الفيوز  ·  Knox",CHIP);
+        int i=0;
+        for(Review.Row r:fuse.rows()){
+            if(i++>0)divider(v,9);
+            field(v,r,true,false);
+        }
+        if(!fuse.deep)add(v,action("تحقق معمّق بالروت",WAVE,true,t->{dialog.dismiss();askRoot();}),15);
+        add(v,action("دليل سامسونج",INFO,false,t->openGuide("https://docs.samsungknox.com/admin/fundamentals/kbas/kba-360039680233/")),10);
+        display(v,false);
+    }
+    private void openGuide(String url){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));}
+        catch(RuntimeException e){message("لم يتوفر متصفح لفتح الدليل.");}
+    }
+    private void showPlay(){
+        LinearLayout v=sheet("سلامة Google Play",SHIELD);
+        for(Review.Row r:session.last.play.rows()){field(v,r,true,false);divider(v,8);}
+        paragraph(v,"أوقفت Google خدمة SafetyNet Attestation. يمكنك الاطلاع على نتيجة Play Integrity من المتجر نفسه.",SECOND);
+        paragraph(v,"١. من صورة الحساب افتح الإعدادات، ثم «لمحة». اضغط على إصدار متجر Play سبع مرات لإظهار خيارات المطوّر في المتجر.",GRAY);
+        paragraph(v,"٢. ارجع إلى إعدادات المتجر، ثم «عام» ثم «خيارات المطوّر». اختر «التحقق من السلامة» ضمن Play Integrity.",GRAY);
+        paragraph(v,"تظهر النتيجة في المتجر. لا يقرأها فاحص الروت ولا يتنبّأ بقرار تطبيق آخر.",MINT);
+        add(v,action("فتح متجر Play",SHIELD,true,t->{
+            try {
+                Intent launch=getPackageManager().getLaunchIntentForPackage(PlayCheck.STORE);
+                if(launch==null){message("تأكد من تثبيت متجر Play وتفعيله.");return;}
+                startActivity(launch);
+            }catch(RuntimeException e){message("تعذّر فتح المتجر. افتحه من قائمة التطبيقات.");}
+        }),13);
+        add(v,action("دليل التحقق من Google",INFO,false,t->openGuide("https://developer.android.com/google/play/integrity/additional-tools")),9);
+        display(v,false);
+    }
+    private void chooseLog(){
+        if(session.running||session.saving)return;
+        LinearLayout v=sheet("تحليل سجل التشغيل",GUIDE);
+        paragraph(v,"اختر ملفًا نصيًا من سجل مدير الروت أو الإقلاع بحجم أقصاه ١ ميبيبايت. استخدم سجلًا من وقت ظهور العطل.",SECOND);
+        paragraph(v,"نبحث عن رسائل خطأ تذكر مسار سكربت لإضافة مفعّلة. قد يكون الخطأ قديمًا أو مرتبطًا بمتطلب مفقود.",GRAY);
+        paragraph(v,"التحليل محلي دون روت. لا يُحفظ نص الملف. تُمسح نتائج السجل عند إعادة الفحص أو إغلاق التطبيق.",MINT);
+        add(v,action("اختيار ملف نصي",GUIDE,true,t->{
+            Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");
+            try {startActivityForResult(pick,OPEN_LOG);dialog.dismiss();}
+            catch(RuntimeException e){message("تعذّر فتح منتقي الملفات.");}
+        }),14);
+        display(v,false);
+    }
+    private void showConflicts(Review r){
+        Conflict c=r.analysis;
+        LinearLayout intro=card(10);
+        add(intro,label("أدلة التعارض",17,LIGHT,true),0);
+        if(!r.probe.hasInventory()){
+            paragraph(intro,r.probe.granted()?"لم تتوفر بيانات كافية للمقارنة. أعد الفحص بعد اكتمال الإقلاع.":"ابدأ الفحص المعمّق لقراءة تعريفات الإضافات ومقارنة الملفات والإعدادات والخدمات.",SECOND);
+            add(intro,action("بدء المقارنة بالروت",LAYERS,true,t->askRoot()),11);return;
+        }
+        List<Conflict.Issue> selected=c.forModule(session.filter);
+        if(session.filter>=0) {
+            paragraph(intro,"نتائج "+c.owner(session.filter,true),MINT);
+            add(intro,action("عرض كل النتائج",LAYERS,false,t->switchTab(3)),10);
+        }else{
+            LinearLayout counts=box(true);
+            badge(counts,"من السجل",c.logged,PINK);gap(counts,6);
+            badge(counts,"قرائن قوية",c.strong,GOLD);gap(counts,6);
+            badge(counts,"تداخل محتمل",c.potential,ICE);add(intro,counts,11);
+            if(!c.issues.isEmpty())paragraph(intro,c.priority(true),MINT);
+            paragraph(intro,c.issues.isEmpty()?c.summary():Conflict.CAVEAT,SECOND);
+            paragraph(intro,c.coverage(),c.partial?GOLD:GRAY);
+            if(c.issues.isEmpty())paragraph(intro,"قد تظهر مشكلات أخرى أثناء التشغيل. إذا تكرّر العطل، اختر سجلًا من وقت ظهوره.",SECOND);
+            if(c.log==null) {
+                add(intro,action("تحليل سجل اختياري",GUIDE,false,t->chooseLog()),11);
+            }else{
+                paragraph(intro,c.log.lines==0?"لم نرصد سطر خطأ يطابق مسار سكربت معروف. قد يكون تنسيق السجل مختلفًا.":"عدد الأسطر المطابقة في سجلك "+c.log.lines+". راجع توقيت السجل قبل ربط الخطأ بالعطل.",ICE);
+                add(intro,action("إزالة نتائج السجل",REFRESH,false,t->session.evidence(null)),11);
+            }
+        }
+        int total=selected.size(),from=session.page*8,to=Math.min(total,from+8);
+        if(total==0)return;
+        for(int index=from;index<to;index++){
+            Conflict.Issue x=selected.get(index);
+            LinearLayout group=card(10);
+            int tone=x.kind.log()?PINK:x.kind.rank()==1?GOLD:ICE;
+            TextView tag=label(x.kind.category,12.5f,tone,true);
+            tag.setBackground(rounded(alpha(tone,25),9,0));pad(tag,9,3);put(group,tag,WRAP,WRAP,0,0);
+            add(group,label(x.kind.label,16,LIGHT,true),7);
+            add(group,label(x.participants(true,5),14.5f,MINT,true),4);
+            paragraph(group,x.detail(),SECOND);
+            if(!x.samples.isEmpty()){
+                TextView sample=latin(x.samples.get(0),12,ICE);sample.setTextIsSelectable(true);
+                add(group,sample,5);
+            }
+            divider(group,10);
+            add(group,label("الإجراء المقترح",13,TEAL,true),8);
+            add(group,label(x.kind.advice,14,SECOND,false),3);
+            if(x.owners.size()>5||x.samples.size()>1)
+                add(group,action("تفاصيل التداخل",LAYERS,false,t->{
+                    LinearLayout dialogView=sheet(x.kind.label,LAYERS);
+                    paragraph(dialogView,x.participants(true,128),MINT);
+                    if(!x.samples.isEmpty())paragraph(dialogView,"أمثلة من المسارات أو التعريفات المشتركة",GRAY);
+                    for(String s:x.samples)add(dialogView,latin(s,13,LIGHT),5);
+                    paragraph(dialogView,x.kind.advice,TEAL);display(dialogView,false);
+                }),10);
+        }
+        if(total>8){
+            LinearLayout pages=box(true);
+            if(to<total)flex(pages,action("التالية",0,false,t->{session.page++;render();scroll.scrollTo(0,0);}));
+            TextView pos=latin((session.page+1)+" / "+((total+7)/8),14,GRAY);
+            pos.setGravity(Gravity.CENTER);flex(pages,pos);
+            if(from>0)flex(pages,action("السابقة",0,false,t->{session.page--;render();scroll.scrollTo(0,0);}));
+            add(body,pages,10);
+        }
+        LinearLayout tip=card(10);
+        add(tip,label("كيف تتأكد من السبب؟",16,LIGHT,true),0);
+        paragraph(tip,Conflict.ACTION,SECOND);
+    }
+
     private void tabs(){
         LinearLayout container=box(true);container.setBackground(rounded(PANEL,17,EDGE));pad(container,4,4);
-        String[] names={"النتائج","الإضافات","الجهاز"};
+        String[] names={"النتائج","التعارضات","الإضافات","الجهاز"};
+        int[] positions={0,3,1,2};
         for(int n=0;n<names.length;n++){
-            final int tab=n;
-            boolean selected=session.tab==n;
-            TextView option=label(names[n],14,selected?LIGHT:GRAY,selected);
+            final int tab=positions[n];
+            boolean selected=session.tab==tab;
+            TextView option=label(names[n],compact?12:13,selected?LIGHT:GRAY,selected);
             option.setGravity(Gravity.CENTER);option.setMinimumHeight(dp(48));option.setSelected(selected);
             actionable(option,selected?0xFF2C3E6F:Color.TRANSPARENT,13,0,names[n],v->{
                 if(session.tab==tab)return;
-                session.tab=tab;session.showAll=false;render();
+                switchTab(tab);
             });
-            put(container,option,0,WRAP,1,0);
+            put(container,option,0,WRAP,tab==3?1.24f:tab==2?.88f:1,0);
         }
         add(body,container,16);
     }
@@ -351,11 +493,17 @@ public final class MainActivity extends Activity {
             for(Review.Row item:r.findings) {
                 LinearLayout group=card(10);
                 field(group,item,true,false);
+                if(item.name.equals(Review.ANALYSIS))
+                    add(group,action("عرض الأدلة والحلول",LAYERS,false,v->switchTab(3)),10);
+                if(item.name.equals(Review.KNOX))
+                    add(group,action("عرض القراءات",CHIP,false,v->showFuse()),10);
                 if((r.probe.status==Probe.Status.UNAVAILABLE||r.probe.status==Probe.Status.BLOCKED)
                         &&item.value.equals(r.probe.code)){
                     add(group,action("فتح معلومات التطبيق",INFO,false,v->openAppInfo()),10);
                 }
             }
+        } else if(tab==3){
+            showConflicts(r);
         } else if(tab==1) {
             LinearLayout intro=card(10);
             if(!r.probe.hasInventory()) {
@@ -369,7 +517,13 @@ public final class MainActivity extends Activity {
                 paragraph(intro,"الفحص جزئي بسبب حدّ المجلدات أو وجود روابط.",GOLD);
             List<Review.Row> modules=r.moduleRows(true);
             int limit=session.showAll ? modules.size() : Math.min(12,modules.size());
-            for(int i=0;i<limit;i++)field(card(10),modules.get(i),true,true);
+            for(int i=0;i<limit;i++){
+                final int index=i;
+                LinearLayout item=card(10);field(item,modules.get(i),true,true);
+                if(r.analysis.involvement[i]>0)add(item,action("أدلة هذه الإضافة",LAYERS,false,t->{
+                    session.filter=index;session.page=0;session.tab=3;render();scroll.scrollTo(0,0);
+                }),9);
+            }
             if(limit<modules.size())add(body,action("عرض جميع الإضافات",LAYERS,false,v->{
                 session.showAll=true; render();}),11);
         } else {
@@ -391,7 +545,7 @@ public final class MainActivity extends Activity {
     void render(){
         body.removeAllViews();header();hero(session.last);
         if(!session.running&&session.last!=null){
-            buttons();tabs();showRows(session.last);
+            buttons();quickChecks(session.last);tabs();showRows(session.last);
         }
         LinearLayout footer=box(true);footer.setGravity(Gravity.CENTER);
         glyph(footer,LOCK,GRAY,14);gap(footer,6);
@@ -406,7 +560,7 @@ public final class MainActivity extends Activity {
         paragraph(v,data.level()+"   ·   \u2066"+data.stamp("yyyy-MM-dd  HH:mm")+"\u2069",SECOND);
         if(data.probe.incomplete())paragraph(v,"تأكّدت صلاحية الروت. يتضمّن التقرير رمز توقّف الفحص الإضافي.",GOLD);
         else if(!data.probe.granted())paragraph(v,"لم يكتمل فحص الروت. سيحتوي التقرير على المعلومات المتاحة فقط.",GOLD);
-        paragraph(v,"يتضمّن التقرير النتائج والتوصيات وبيانات الجهاز ووقت الفحص. اختر PDF للطباعة أو TXT للنص القابل للنسخ.",GRAY);
+        paragraph(v,"يشمل التقرير نتائج الفيوز والتعارضات والتوصيات. لا يتضمّن نص السجل أو قيم الإعدادات أو مسارات الملفات.",GRAY);
         final CheckBox checkbox=new CheckBox(this);
         checkbox.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         checkbox.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -448,6 +602,11 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==OPEN_LOG){
+            Uri log=data==null?null:data.getData();
+            if(result==RESULT_OK&&log!=null&&"content".equals(log.getScheme()))session.evidence(log);
+            return;
+        }
         if(code!=CREATE)return;
         Report requested=session.pending;
         session.pending=null;

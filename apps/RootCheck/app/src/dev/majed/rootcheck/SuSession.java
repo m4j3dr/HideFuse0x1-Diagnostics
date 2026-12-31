@@ -71,7 +71,7 @@ final class SuSession {
     }
     private static void close(Closeable c){try{c.close();}catch(IOException ignored){}}
     private static Probe communicate(final Process p,final String script,long millis) throws InterruptedException {
-        Capture out=new Capture(p.getInputStream(),32768);
+        Capture out=new Capture(p.getInputStream(),Probe.OUTPUT_LIMIT);
         Capture err=new Capture(p.getErrorStream(),4096);
         final OutputStream input=p.getOutputStream();
         // Writing can also block while the permission dialog is up. Keep it off the waiter.
@@ -127,7 +127,7 @@ final class SuSession {
                 return new Probe(INVALID,"SU-FRAME");
         }
         if(timeout) return proof ? Probe.identityOnly(twice,"SCAN-TIME") : new Probe(TIMEOUT,"SU-TIME");
-        if(overflow)return new Probe(INVALID,"SU-LIMIT");
+        if(overflow)return proof?Probe.identityOnly(twice,"SCAN-LIMIT"):new Probe(INVALID,"SU-LIMIT");
         if(proof){
             if(exit!=0)return Probe.identityOnly(twice,"SCAN-EXIT-"+exit);
             if(failedRead)return Probe.identityOnly(twice,"SCAN-PIPE");

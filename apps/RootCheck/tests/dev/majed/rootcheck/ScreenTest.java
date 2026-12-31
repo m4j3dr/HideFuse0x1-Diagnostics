@@ -34,7 +34,7 @@ public class ScreenTest {
         int h = View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY);
         v.measure(w,h);v.layout(0,0,width,height);
         if(v instanceof ScrollView) {
-            for(String desc:new String[]{"النتائج","التقرير","الإضافات","الجهاز","عن الفحص والخصوصية"}) {
+            for(String desc:new String[]{"النتائج","التقرير","الإضافات","الجهاز","عن الفحص والخصوصية","فحص الفيوز","سلامة Google Play","التعارضات"}) {
                 View btn=find(v,desc);
                 assertNotNull(name+" missing "+desc,btn);
                 assertTrue(name+" collapsed button "+desc+" h="+btn.getHeight(),btn.getHeight()>=96);
@@ -169,9 +169,43 @@ public class ScreenTest {
         assertTrue(report.contains("الروت يعمل"));
         assertTrue(report.contains("UID 0"));
         assertTrue(report.contains("SCAN-TIME"));
-        assertTrue(report.contains("1.0.1"));
+        assertTrue(report.contains("1.1.0"));
         assertFalse(report.contains("سياسة SELinux"));
         assertFalse(report.contains("لم تظهر مشكلات"));
+        c.pause().stop().destroy();
+    }
+    @Test @Config(qualifiers="ar-rSA-w360dp-h780dp-xhdpi")
+    public void integratedToolsAndLog()throws Exception {
+        ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a=c.get();ScanSession s=field(a,"session",ScanSession.class);waitDone(s);
+        View v=field(a,"scroll",ScrollView.class);
+        snap(v,"normal",720,1500);
+        click(v,"فحص الفيوز");
+        View dial=dialog(a).getWindow().getDecorView();
+        assertNotNull(find(dial,"تحقق معمّق بالروت"));
+        click(dial,"إغلاق");
+        click(v,"سلامة Google Play");dial=dialog(a).getWindow().getDecorView();
+        assertNotNull(find(dial,"فتح متجر Play"));snap(dial,"play",670,1460);click(dial,"إغلاق");
+        Probe p=Probe.parse(ReportTest.conflictData());
+        s.last=new Review(ReportTest.phone(),p,new Fuse(new Fuse.Bit[]{Fuse.Bit.ZERO,Fuse.Bit.ONE},p),new PlayCheck("مفعّل","مفعّل"),null);
+        a.render();snap(v,"integrated",720,1550);click(v,"فحص الفيوز");
+        dial=dialog(a).getWindow().getDecorView();snap(dial,"knox",670,1470);
+        assertNull(find(dial,"تحقق معمّق بالروت"));click(dial,"إغلاق");
+        click(v,"الإضافات");click(v,"أدلة هذه الإضافة");
+        assertTrue(s.filter>=0);assertEquals(3,s.tab);
+        assertEquals(s.last.analysis.involvement[s.filter],s.last.analysis.forModule(s.filter).size());
+        click(v,"عرض كل النتائج");assertEquals(-1,s.filter);click(v,"النتائج");
+        click(v,"التعارضات");snap(v,"list",720,2500);
+        click(v,"التالية");assertEquals(1,s.page);click(v,"السابقة");assertEquals(0,s.page);
+        click(v,"تحليل سجل اختياري");click(dialog(a).getWindow().getDecorView(),"اختيار ملف نصي");
+        ShadowActivity.IntentForResult picked=shadowOf(a).getNextStartedActivityForResult();
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT,picked.intent.getAction());
+        android.net.Uri uri=android.net.Uri.parse("content://tests/log");
+        shadowOf(a.getContentResolver()).registerInputStream(uri,new ByteArrayInputStream("/data/adb/modules/AudioOne/service.sh: syntax error".getBytes("UTF-8")));
+        a.onActivityResult(picked.requestCode,Activity.RESULT_OK,new Intent().setData(uri));waitDone(s);
+        assertEquals(1,s.last.analysis.log.lines);assertEquals(3,s.tab);
+        snap(v,"withlog",720,2200);
+        click(v,"إزالة نتائج السجل");waitDone(s);assertNull(s.last.analysis.log);
         c.pause().stop().destroy();
     }
 }

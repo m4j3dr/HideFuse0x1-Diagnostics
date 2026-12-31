@@ -4,10 +4,47 @@ import java.io.*;
 import java.util.*;
 
 final class Probe {
+    static final int OUTPUT_LIMIT=820000;
     enum Status { NOT_RUN, GRANTED, UNAVAILABLE, BLOCKED, START_ERROR, DECLINED, EXITED, NONROOT, TIMEOUT, INVALID, ERROR }
     static final class Module {
         final String id, problem;
         final boolean disabled, pending;
+        final Set<String> files=new LinkedHashSet<>(),replace=new LinkedHashSet<>(),services=new LinkedHashSet<>();
+        final Map<String,Integer> properties=new LinkedHashMap<>();
+        final Set<String> repeated=new HashSet<>();
+        String scope="",declared="";
+        boolean enabled(){return !disabled&&!pending&&!id.equals("?");}
+        boolean record(String key,String value,Map<String,Integer> pool){
+            if(!enabled()||!scope.isEmpty())return false;
+            switch(key) {
+                case "scope":
+                    if(!value.equals("ok")&&!value.equals("partial"))return false;
+                    scope=value;return true;
+                case "declared":
+                    if(!declared.isEmpty()||!value.matches("[A-Za-z0-9_.-]{1,84}"))return false;
+                    declared=value;return true;
+                case "cfg":
+                    int sep=value.indexOf('=');
+                    if(value.length()>190||sep<1||!value.matches("[A-Za-z0-9_.-]+=[ -~]*"))return false;
+                    String name=value.substring(0,sep),v=value.substring(sep+1);
+                    // Intern values only during this parse. Keep opaque ordinals, never raw values.
+                    Integer token=pool.get(v);
+                    if(token==null) {token=pool.size();pool.put(v,token);}
+                    Integer old=properties.put(name,token);
+                    if(old!=null&&!old.equals(token))repeated.add(name);
+                    return true;
+                case "svc":
+                    if(!value.matches("[a-zA-Z0-9_.@+-]{1,96}"))return false;
+                    services.add(value);return true;
+                case "target":case "replace":
+                    if(value.length()>180||!value.matches("/(system|vendor|product|system_ext|odm|oem)(/[a-zA-Z0-9_.,@+=-]+)*"))return false;
+                    if(value.contains("/../")||value.contains("/./")||value.endsWith("/..")||value.endsWith("/."))return false;
+                    if(value.matches("/system/(vendor|product|system_ext|odm|oem)(/.*)?"))value=value.substring(7);
+                    if(key.equals("target"))files.add(value);else replace.add(value);
+                    return true;
+                default:return false;
+            }
+        }
         Module(String[] parts) {
             id=parts[0];disabled=parts[1].equals("1");pending=parts[2].equals("1");problem=parts[3];
         }
@@ -70,23 +107,35 @@ final class Probe {
     static final String META="ok|folder|unreadable|missing|empty|identity|mismatch|name|version|lines";
     static Probe invalid(){return new Probe(Status.INVALID);}
     static Probe parse(String input) {
-        if(input==null || input.length()>32768 || input.indexOf(0)>=0)return invalid();
+        if(input==null || input.length()>OUTPUT_LIMIT || input.indexOf(0)>=0)return invalid();
         String msg=input.replace("\r\n","\n");
         if(!msg.startsWith("RC/1\n")||!msg.endsWith("\nend\n"))return invalid();
         String[] lines=msg.split("\n",-1);
         Map<String,String> f=new HashMap<>();
         List<Module> items=new ArrayList<>();
+        Map<String,Integer> pool=new HashMap<>();
+        Set<String> ids=new HashSet<>();int facts=0;Module current=null;
         for(int i=1;i<lines.length-2;i++) {
             String l=lines[i];
             int sep=l.indexOf('=');
-            if(sep<1 || l.length()>135)return invalid();
+            if(sep<1 || l.length()>198)return invalid();
             String key=l.substring(0,sep), val=l.substring(sep+1);
             if(key.equals("mod")){
                 if(items.size()>=128)return invalid();
                 String[] a=val.split("\\|",-1);
                 if(a.length!=4||!a[0].matches("[A-Za-z0-9_.-]{1,84}|\\?")||!a[1].matches("[01]")||
                         !a[2].matches("[01]")||!a[3].matches(META))return invalid();
-                items.add(new Module(a));continue;
+                if(!a[0].equals("?")&&!ids.add(a[0]))return invalid();
+                current=new Module(a);items.add(current);continue;
+            }
+            if(Fuse.field(key)){
+                if(!Fuse.accept(f,key,val))return invalid();
+                continue;
+            }
+            if(key.equals("scope")||key.equals("declared")||key.equals("cfg")||
+                    key.equals("svc")||key.equals("target")||key.equals("replace")){
+                if(++facts>3900||current==null||!current.record(key,val,pool))return invalid();
+                continue;
             }
             if(f.containsKey(key))return invalid();
             String allowed;
@@ -126,7 +175,7 @@ final class Probe {
     // Only the fixed resource inside the signed APK is sent. Never accept commands from intents.
     static Probe run(android.content.res.Resources res) throws InterruptedException {
         final String check;
-        try { check=bounded(res.openRawResource(R.raw.diagnostic),12288); }
+        try { check=bounded(res.openRawResource(R.raw.diagnostic),20000); }
         catch(Exception e){return new Probe(Status.ERROR,"APP-SCRIPT");}
         return SuSession.check(name -> new ProcessBuilder(name).start(),check,45000);
     }

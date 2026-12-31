@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.majed.rootcheck" android:versionCode="2" android:versionName="1.0.1">
+    package="dev.majed.rootcheck" android:versionCode="3" android:versionName="1.1.0">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+    <queries>
+        <package android:name="com.android.vending"/>
+        <package android:name="com.google.android.gms"/>
+    </queries>
     <application android:label="@string/name" android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:extractNativeLibs="false"
