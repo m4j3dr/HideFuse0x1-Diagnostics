@@ -1,8 +1,36 @@
 # HideFuse0x1 Diagnostics
 
-[العربية](#arabic) · [English](#english) · [MIT](LICENSE) · **v1.0.0**
+**فاحص الفيوز وفاحص الروت وإضافة التشخيص** · [MIT](LICENSE)
 
-**[تنزيل إضافة التشخيص · Download the diagnostics module](./dist/HideFuse0x1-Diagnostics-v1.0.0.zip?raw=1)**
+ثلاث أدوات مفتوحة المصدر لفحص أندرويد. يمكنك تثبيت كل تطبيق على حدة. تعمل الفحوص العادية دون روت، ويطلب الفحص المعمّق إذنك قبل البدء.
+
+Three open-source Android diagnostic tools. Each app runs independently and asks for consent before requesting root for a deep scan.
+
+| الأداة · Tool | التنزيل · Download | المصدر · Source |
+| --- | --- | --- |
+| فاحص الفيوز · FuseCheck | [FuseCheck-1.0.0.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.0.0/FuseCheck-1.0.0.apk) | [Java](apps/FuseCheck/app) |
+| فاحص الروت · RootCheck | [RootCheck-1.0.0.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.0.0/RootCheck-1.0.0.apk) | [Java + Shell](apps/RootCheck/app) |
+| إضافة التشخيص · Shell module | [HideFuse0x1-Diagnostics-v1.0.0.zip](./dist/HideFuse0x1-Diagnostics-v1.0.0.zip?raw=1) | [Shell](action.sh) |
+
+[دليل التطبيقين والبناء · App guide and build](apps/README.md) · [بصمات التطبيقين · SHA-256](apps/SHA256SUMS) · [Releases](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases)
+
+## تطبيقات أندرويد · Android apps
+
+| فاحص الفيوز · FuseCheck | فاحص الروت · RootCheck |
+| :---: | :---: |
+| <img src="apps/screens/FuseCheck.png" width="296" alt="فاحص الفيوز يعرض تعارضًا بين قراءتين"> | <img src="apps/screens/RootCheck.png" width="296" alt="فاحص الروت يعرض نتائج الفحص المعمّق"> |
+| يقارن مؤشرات ضمان Knox وينبّهك عند تعارضها. | يفحص صلاحية الروت والإضافات ويدعم تقارير PDF وTXT. |
+| Compares Knox readings and flags conflicts. | Reviews root access and module metadata, with PDF and TXT export. |
+
+الواجهتان بالعربية، وتتطلبان أندرويد 9 أو أحدث. تعرض الصور بيانات اختبار محاكية. لا تثبت القراءات البرمجية حالة الفيوز المادي. راجع التقرير قبل مشاركته.
+
+Both apps have Arabic interfaces and require Android 9 or newer. Screenshots show simulated data. Software readings cannot certify the physical eFuse. Review reports before sharing.
+
+---
+
+## إضافة التشخيص · Shell module
+
+[العربية](#arabic) · [English](#english) · **v1.0.0**
 
 <a id="arabic"></a>
 

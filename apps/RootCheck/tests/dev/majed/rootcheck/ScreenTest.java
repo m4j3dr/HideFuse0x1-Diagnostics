@@ -1,0 +1,151 @@
+package dev.majed.rootcheck;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.lang.reflect.Field;
+import java.nio.file.*;
+import java.util.*;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.*;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.*;
+import static org.junit.Assert.*;
+import static org.robolectric.Shadows.shadowOf;
+import static org.robolectric.annotation.GraphicsMode.Mode.NATIVE;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=35,qualifiers="ar-rSA-w412dp-h915dp-xhdpi")
+@GraphicsMode(NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+public class ScreenTest {
+    @Before public void setUp() {
+        ShadowBuild.setManufacturer("samsung");
+        ShadowBuild.setModel("SM-S938B");
+    }
+    private static void snap(View v,String name, int width,int height) throws Exception {
+        int w = View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY);
+        int h = View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY);
+        v.measure(w,h);v.layout(0,0,width,height);
+        if(v instanceof ScrollView) {
+            for(String desc:new String[]{"النتائج","التقرير","الإضافات","الجهاز","عن الفحص والخصوصية"}) {
+                View btn=find(v,desc);
+                assertNotNull(name+" missing "+desc,btn);
+                assertTrue(name+" collapsed button "+desc+" h="+btn.getHeight(),btn.getHeight()>=96);
+                assertTrue(name+" narrow button "+desc,btn.getWidth()>=96);
+            }
+        }
+        Bitmap bmp=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(bmp);
+        c.drawColor(Color.parseColor("#090F19"));
+        v.draw(c);
+        try(FileOutputStream out=new FileOutputStream("work/"+name+".png")) {
+            assertTrue(bmp.compress(Bitmap.CompressFormat.PNG,100,out));
+        }
+        bmp.recycle();
+    }
+    static <T> T field(Object owner, String name, Class<T> type) throws Exception {
+        Field f=owner.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return type.cast(f.get(owner));
+    }
+    static View find(View v,String desc){
+        if (desc.contentEquals(v.getContentDescription()==null?"":v.getContentDescription())) return v;
+        if(v instanceof ViewGroup) {
+            ViewGroup g=(ViewGroup)v;
+            for(int k=0;k<g.getChildCount();k++) {
+                View x=find(g.getChildAt(k),desc);if(x!=null)return x;
+            }
+        }
+        return null;
+    }
+    static void waitDone(ScanSession s) throws InterruptedException {
+        for(int n=0;n<200 && s.running;n++) {
+            Thread.sleep(15);ShadowLooper.idleMainLooper();
+        }
+        assertFalse(s.running);
+        assertNotNull(s.last);
+    }
+    static void click(View target,String name) {
+        View v=find(target,name);assertNotNull(name,v);assertTrue(name,v.isEnabled());assertTrue(name,v.performClick());
+    }
+    static Dialog dialog(MainActivity a)throws Exception{
+        return field(a,"dialog",Dialog.class);
+    }
+    static void waitForSave(ScanSession s)throws Exception{
+        for(int i=0;i<300&&s.saving;i++){Thread.sleep(30);ShadowLooper.idleMainLooper();}
+        assertFalse(s.saving);
+    }
+    @Test public void activityAndExport() throws Exception {
+        java.nio.file.Path requests=Paths.get("work/requests");
+        Files.deleteIfExists(requests);
+        ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a=c.get();ScanSession s=field(a,"session",ScanSession.class);waitDone(s);
+        View v=field(a,"scroll",ScrollView.class);
+        assertEquals(Probe.Status.NOT_RUN,s.last.probe.status);assertFalse(Files.exists(requests));
+        snap(v,"home",824,1690);
+        click(v,"فحص معمّق بالروت");
+        Dialog d=dialog(a);assertTrue(d.isShowing());
+        click(d.getWindow().getDecorView(),"إلغاء");assertFalse(d.isShowing());assertFalse(Files.exists(requests));
+        click(v,"فحص معمّق بالروت");click(dialog(a).getWindow().getDecorView(),"طلب صلاحية الروت");
+        assertTrue(s.running);
+        c.recreate();a=c.get();
+        s=field(a,"session",ScanSession.class);waitDone(s);
+        assertEquals(Probe.Status.GRANTED,s.last.probe.status);
+        assertEquals(1,Files.readAllLines(requests).size());
+        assertEquals(9,s.last.probe.modules.size());
+        v=field(a,"scroll",ScrollView.class);snap(v,"deep",824,1690);
+        click(v,"الإضافات");snap(v,"module",824,1690);
+        click(v,"الجهاز");snap(v,"device",824,1690);
+        click(v,"النتائج");click(v,"التقرير");
+        View screen=dialog(a).getWindow().getDecorView();
+        snap(screen,"export",740,1080);
+        assertFalse(((CheckBox)find(screen,"تضمين معرّفات الإضافات")).isChecked());
+        click(screen,"نسخ نص التقرير");
+        android.content.ClipboardManager clipboard=(android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
+        String text=clipboard.getPrimaryClip().getItemAt(0).getText().toString();
+        assertTrue(text.contains("UID 0"));assertFalse(text.contains("GoodMod"));
+        for(boolean pdf:new boolean[]{false,true}){
+            click(v,"التقرير");screen=dialog(a).getWindow().getDecorView();
+            if(!pdf){CheckBox toggle=(CheckBox)find(screen,"تضمين معرّفات الإضافات"); assertTrue(toggle.isEnabled());toggle.performClick();assertTrue(toggle.isChecked());}
+            click(screen,pdf?"حفظ بصيغة PDF":"حفظ بصيغة TXT");
+            assertNotNull(s.pending);assertEquals(!pdf,s.pending.names);
+            assertEquals(pdf,s.wantsPdf);
+            ShadowActivity.IntentForResult picked=shadowOf(a).getNextStartedActivityForResult();
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT,picked.intent.getAction());
+            assertEquals(pdf?"application/pdf":"text/plain",picked.intent.getType());
+            assertTrue(picked.intent.getStringExtra(Intent.EXTRA_TITLE).endsWith(pdf?".pdf":".txt"));
+            android.net.Uri uri=android.net.Uri.parse("content://tests/export/"+(pdf?"pdf":"txt"));
+            ByteArrayOutputStream b=new ByteArrayOutputStream();
+            shadowOf(a.getContentResolver()).registerOutputStream(uri,b);
+            a.onActivityResult(picked.requestCode,Activity.RESULT_OK,new Intent().setData(uri));
+            waitForSave(s);assertTrue("empty export",b.size()>512);
+            if(pdf){
+                assertTrue(b.toString("ISO-8859-1").startsWith("%PDF-"));
+                Files.write(Paths.get("work/ui-saved.pdf"),b.toByteArray());
+            } else assertTrue(b.toString("UTF-8").contains("GoodMod"));
+            assertNull(s.pending);
+        }
+        click(v,"التقرير");click(dialog(a).getWindow().getDecorView(),"حفظ بصيغة TXT");
+        a.onActivityResult(803,Activity.RESULT_CANCELED,null);
+        assertNull(s.pending);assertFalse(s.saving);
+        click(v,"الجهاز");click(v,"تحديث بيانات الجهاز دون روت");
+        waitDone(s);assertEquals(Probe.Status.NOT_RUN,s.last.probe.status);
+        assertEquals(1,Files.readAllLines(requests).size());
+        c.pause().stop().destroy();
+    }
+    @Test @Config(qualifiers="ar-rSA-w320dp-h690dp-xhdpi")
+    public void small()throws Exception{
+        ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a=c.get();ScanSession s=field(a,"session",ScanSession.class);waitDone(s);
+        s.last=new Review(ReportTest.phone(),new Probe(Probe.Status.DECLINED));a.render();
+        snap(field(a,"scroll",ScrollView.class),"denied",640,1570);
+        c.pause().stop().destroy();
+    }
+}

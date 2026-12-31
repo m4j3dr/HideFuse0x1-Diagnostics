@@ -3,3 +3,18 @@ __pycache__/
 dist/.stage.*
 *.log
 *-report.txt
+
+# Android builds and private signing material
+apps/*/work/
+apps/*/out/
+apps/.deps/
+**/private/
+*.jks
+*.p12
+*.keystore
+*.pem
+*.key
+*.apk
+*.idsig
+local.properties
+.env
