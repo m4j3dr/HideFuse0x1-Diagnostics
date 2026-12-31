@@ -1,0 +1,6 @@
+id=hidefuse0x1_diagnostics
+name=HideFuse0x1 Diagnostics
+version=v1.0.0
+versionCode=1
+author=m4j3dr
+description=Read-only Android boot, Knox and SELinux report on demand. | تقرير عربي وإنجليزي عند الطلب عن حالة الإقلاع وKnox وSELinux، للقراءة فقط.
