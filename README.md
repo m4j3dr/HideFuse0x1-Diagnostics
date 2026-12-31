@@ -1,20 +1,20 @@
 # HideFuse0x1 Diagnostics
 
-## فاحص الروت 1.1.0 · RootCheck
+## فاحص الروت 1.1.1 · RootCheck
 
-**[تنزيل التطبيق · Download RootCheck-1.1.0.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.1.0/RootCheck-1.1.0.apk)** · [المصدر · Source](apps/RootCheck/app) · [دليل البناء · Build guide](apps/README.md) · [SHA-256](apps/SHA256SUMS) · [MIT](LICENSE)
+**[تنزيل التطبيق · Download RootCheck-1.1.1.apk](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.1.1/RootCheck-1.1.1.apk)** · [المصدر · Source](apps/RootCheck/app) · [دليل البناء · Build guide](apps/README.md) · [SHA-256](apps/SHA256SUMS) · [MIT](LICENSE)
 
-يجمع فاحص الروت الآن فحص صلاحيات الروت ومؤشر ضمان Knox وتعارضات الإضافات في تطبيق واحد. اضغط **فحص الفيوز** في الشاشة الرئيسية لمقارنة القراءات. يمكنك نسخ التقرير أو حفظه بصيغة PDF أو TXT.
+يجمع فاحص الروت فحص صلاحيات الروت ومؤشر ضمان Knox وتعارضات الإضافات في تطبيق واحد بواجهة عربية لأندرويد 9 فأحدث. يمكنك نسخ التقرير أو حفظه بصيغة PDF أو TXT.
 
-**للتحديث من 1.0.1** ثبّت ملف APK أعلاه فوق فاحص الروت الحالي. إذا كان لديك تطبيق الفيوز المستقل، يمكنك إزالته يدويًا بعد التحديث. تعمل الفحوص الأساسية دون روت، ويطلب الفحص المعمّق موافقتك. يدعم التطبيق أندرويد 9 فأحدث وواجهته بالعربية.
+**التحديث من 1.1.0** — ثبّت ملف APK أعلاه فوق النسخة الحالية. يقرأ الإصدار 1.1.1 قائمة الإضافات قبل بدء التحليل الإضافي. إذا ظهر `SCAN-DATA` ولم تظهر القائمة، افتح **الإضافات** واختر **استعادة فحص الإضافات**. احفظ تقريرك أولًا لأن الاستعادة تستبدل نتيجة الفحص الحالي.
 
-RootCheck now checks root access, the Knox Warranty Bit and potential module conflicts in one Android app. Tap **فحص الفيوز** on the home screen to compare readings. Copy the report or export it as PDF or TXT.
+RootCheck checks root access, the Knox Warranty Bit and potential module conflicts in one Arabic-language app for Android 9 or later. Copy a report or export it as PDF or TXT.
 
-**Upgrading from 1.0.1** — Install the APK above over your existing RootCheck installation. You can then uninstall the separate fuse app manually. Basic checks work without root. A deep scan requires your consent. The interface is in Arabic and supports Android 9 or later.
+**Upgrading from 1.1.0** — Install the APK above over your existing copy. Version 1.1.1 reads the module list before running additional checks. If you see `SCAN-DATA` and the list is missing, open **الإضافات** (Modules) and tap **استعادة فحص الإضافات** (Recover module list). Save your report first because recovery replaces the current scan.
 
-| نتائج الفحص · Scan results | فحص الفيوز · Knox readings |
-| :---: | :---: |
-| <img src="apps/screens/RootCheck.png" width="296" alt="نتائج فاحص الروت مع زر فحص الفيوز على الشاشة الرئيسية"> | <img src="apps/screens/Knox.png" width="296" alt="مقارنة قراءات Knox المتعارضة من داخل فاحص الروت"> |
+| النتائج · Results | استعادة القائمة · Recovery | الفيوز · Knox |
+| :---: | :---: | :---: |
+| <img src="apps/screens/RootCheck.png" width="255" alt="نتائج فاحص الروت 1.1.1 وزر تشخيص رسالة رفض تطبيق"> | <img src="apps/screens/Recovery.png" width="255" alt="طلب الموافقة على استعادة قائمة الإضافات بالروت"> | <img src="apps/screens/Knox.png" width="255" alt="مقارنة قراءات Knox المتعارضة من داخل فاحص الروت"> |
 
 تعرض الصور بيانات محاكاة. تعكس القراءات ما يبلّغ عنه أندرويد، ولا تؤكد حالة الفيوز المادي أو تغيّرها.
 

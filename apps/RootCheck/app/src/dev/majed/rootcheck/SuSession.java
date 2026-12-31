@@ -30,6 +30,9 @@ final class SuSession {
     }
 
     static Probe check(Launcher launcher,String script,long millis) throws InterruptedException {
+        return check(launcher,script,millis,false);
+    }
+    static Probe check(Launcher launcher,String script,long millis,boolean basic) throws InterruptedException {
         if(Thread.currentThread().isInterrupted()) throw new InterruptedException();
         Process process;
         try {
@@ -44,7 +47,7 @@ final class SuSession {
             }
         } catch(SecurityException e){return new Probe(BLOCKED,"SU-SECURITY");}
           catch(IOException e){return failedStart(e);}
-        return communicate(process,script,millis);
+        return communicate(process,script,millis,basic);
     }
 
     // Drain both pipes continuously, even after the memory cap. Never save raw stderr.
@@ -70,7 +73,7 @@ final class SuSession {
         Thread t=new Thread(job,name);t.setDaemon(true);t.start();return t;
     }
     private static void close(Closeable c){try{c.close();}catch(IOException ignored){}}
-    private static Probe communicate(final Process p,final String script,long millis) throws InterruptedException {
+    private static Probe communicate(final Process p,final String script,long millis,boolean basic) throws InterruptedException {
         Capture out=new Capture(p.getInputStream(),Probe.OUTPUT_LIMIT);
         Capture err=new Capture(p.getErrorStream(),4096);
         final OutputStream input=p.getOutputStream();
@@ -98,7 +101,7 @@ final class SuSession {
             try {sent=writer.isDone()&&writer.get();}
             catch(ExecutionException ignored){}
             return result(out.text(),err.text(),done?p.exitValue():-1,!done,
-                    out.overflow,out.failed||stdout.isAlive(),sent);
+                    out.overflow,out.failed||stdout.isAlive(),sent,basic);
         } finally {
             if(p.isAlive())p.destroyForcibly();
             writer.cancel(true);
@@ -112,11 +115,11 @@ final class SuSession {
     private static final String ONE="RC/1\nuid=0\nverified=1\n", TWO="RC/1\nuid=0\neuid=0\nverified=1\n";
     private static final Pattern DENIED=Pattern.compile("(?i)\\b(denied|not allowed|rejected|not permitted)\\b");
     private static Probe result(String raw,String err,int exit,boolean timeout,
-                                boolean overflow,boolean failedRead,boolean sent) {
+                                boolean overflow,boolean failedRead,boolean sent,boolean basic) {
         String msg=raw.replace("\r\n","\n");
         int start=msg.indexOf("RC/1\n");
         boolean unique=start>=0&&start<=1024&&(start==0||msg.charAt(start-1)=='\n')
-                &&msg.lastIndexOf("RC/1\n")==start&&msg.indexOf(0)<0;
+                &&msg.indexOf("\nRC/1\n",start)<0&&msg.indexOf(0)<0;
         if(unique)msg=msg.substring(start);
         boolean twice=msg.startsWith(TWO);
         boolean proof=unique&&(twice||msg.startsWith(ONE));
@@ -125,16 +128,13 @@ final class SuSession {
             String tail="\n"+msg.substring(twice?TWO.length():ONE.length());
             if(tail.contains("\nuid=")||tail.contains("\neuid=")||tail.contains("\nverified="))
                 return new Probe(INVALID,"SU-FRAME");
-        }
-        if(timeout) return proof ? Probe.identityOnly(twice,"SCAN-TIME") : new Probe(TIMEOUT,"SU-TIME");
-        if(overflow)return proof?Probe.identityOnly(twice,"SCAN-LIMIT"):new Probe(INVALID,"SU-LIMIT");
-        if(proof){
-            if(exit!=0)return Probe.identityOnly(twice,"SCAN-EXIT-"+exit);
-            if(failedRead)return Probe.identityOnly(twice,"SCAN-PIPE");
-            Probe parsed=Probe.parse(msg);
+            String fault=timeout?"TIME":overflow?"LIMIT":exit!=0?"EXIT-"+exit:failedRead?"PIPE":"";
+            Probe parsed=Probe.fromSession(msg,fault.isEmpty()?"":"EXTRA-"+fault,basic);
             if(parsed.granted())return parsed;
-            return Probe.identityOnly(twice,"SCAN-DATA");
+            return Probe.identityOnly(twice,"SCAN-"+(fault.isEmpty()?"DATA":fault));
         }
+        if(timeout)return new Probe(TIMEOUT,"SU-TIME");
+        if(overflow)return new Probe(INVALID,"SU-LIMIT");
         if(unique&&Probe.parse(msg).status==NONROOT)return new Probe(NONROOT,"SU-UID");
         if(!unique&&(DENIED.matcher(err).find()||DENIED.matcher(raw).find()))
             return new Probe(DECLINED,"SU-DENIED");

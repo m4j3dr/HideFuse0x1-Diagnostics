@@ -98,8 +98,8 @@ final class Conflict {
     boolean partial;
     Conflict(Probe p,Log context) {
         probe=p;log=context;involvement=new int[p.modules.size()];
-        if(!p.hasInventory())return;
-        partial="partial".equals(p.get("inventory"));
+        if(!p.hasInventory()||p.basicOnly())return;
+        partial="partial".equals(p.get("inventory"))||p.extraFailed();
         Map<String,Set<Integer>> ids=new TreeMap<>(),fileMap=new TreeMap<>(),masks=new TreeMap<>(),settings=new TreeMap<>(),init=new TreeMap<>();
         for(int i=0;i<p.modules.size();i++){
             Module m=p.modules.get(i);
@@ -196,6 +196,7 @@ final class Conflict {
     }
     String summary(){
         if(active==0)return "لا توجد إضافات مفعّلة قابلة للمقارنة ضمن المجلدات المتاحة.";
+        if(scanned==0)return "اكتملت قراءة القائمة فقط. أعد الفحص المعمّق لمقارنة الملفات والإعدادات.";
         if(issues.isEmpty())return partial?"لم يظهر تداخل ضمن الجزء المقروء.":"لم يظهر تداخل في التعريفات المقروءة.";
         return "راجع الأدلة والحلول قبل تغيير أي إضافة.";
     }

@@ -114,4 +114,54 @@ public class SessionTest {
         assertFalse(scan.isAlive());assertTrue(result.get() instanceof InterruptedException);
         assertTrue(proc.get().waitFor(2,java.util.concurrent.TimeUnit.SECONDS));
     }
+    @Test public void inventorySurvivesExtensionFailure()throws Exception {
+        String data=Files.readString(Paths.get("work/fourteen"));
+        Probe normal=attempt("/bin/cat >/dev/null; /bin/cat work/fourteen");
+        assertTrue(normal.hasInventory());assertFalse(normal.extraFailed());
+        assertEquals(14,normal.modules.size());assertEquals(1,normal.disabled);
+        assertEquals(0,normal.flagged);assertEquals(13,new Conflict(normal,null).scanned);
+        assertFalse(new Conflict(normal,null).partial);
+        Files.writeString(Paths.get("work/embedded"),data.replace("declared=Unit1\n","declared=Unit1\ncfg=a=RC/1\n"));
+        assertTrue(attempt("/bin/cat >/dev/null; /bin/cat work/embedded").hasInventory());
+        for(String ending:new String[]{"","RC/2\nowner=Unit1\n","RC/2\nowner=Unit1\nscope=ok\ncomplete\nnoise\n"}){
+            Files.writeString(Paths.get("work/unfinished"),data.split("RC/2\n")[0]+ending);
+            Probe p=attempt("/bin/cat >/dev/null; /bin/cat work/unfinished");
+            assertTrue(p.hasInventory());assertEquals(14,p.modules.size());assertTrue(p.extraFailed());
+            assertEquals("EXTRA-DATA",p.get("extra"));
+            assertTrue(new Conflict(p,null).partial);
+        }
+        Probe timed=SuSession.check(name->child("/bin/cat >/dev/null; /bin/cat work/basic; exec /bin/sleep 4"),SCRIPT,500);
+        assertEquals(9,timed.modules.size());assertEquals("EXTRA-TIME",timed.get("extra"));
+        Probe exited=attempt("/bin/cat >/dev/null; /bin/cat work/basic; exit 33");
+        assertEquals("EXTRA-EXIT-33",exited.get("extra"));assertTrue(exited.hasInventory());
+        Probe limit=attempt("/bin/cat >/dev/null; /bin/cat work/basic; /usr/bin/head -c 850000 /dev/zero | /usr/bin/tr '\\000' x");
+        assertEquals("EXTRA-LIMIT",limit.get("extra"));assertTrue(limit.hasInventory());
+        for(String key:new String[]{"uid=0","euid=99","verified=1","RC/1"}){
+            Files.writeString(Paths.get("work/spoof"),data.replace("owner=Unit1\n",key+"\n"));
+            assertFalse(attempt("/bin/cat >/dev/null; /bin/cat work/spoof").granted());
+        }
+    }
+    @Test public void isolatedMalformedExtensionAndBasicMode()throws Exception {
+        String data=Files.readString(Paths.get("work/fourteen"));
+        for(String invalid:new String[]{"declared=ok|Unit1","target=/system/../bad","cfg=not a key","owner=Unit1","scope=bad"}){
+            Probe p=Probe.parse(data.replace("declared=Unit1\n","target=/system/ignored\n"+invalid+"\n"));
+            assertTrue(p.hasInventory());assertEquals("EXTRA-RECORD",p.get("extra"));
+            assertEquals(14,p.modules.size());assertEquals(12,new Conflict(p,null).scanned);
+            assertEquals("ONE",p.get("knoxC"));
+            for(Probe.Module m:p.modules)if(m.id.equals("Unit1")){
+                assertTrue(m.files.isEmpty());assertTrue(m.scope.isEmpty());
+            }
+        }
+        Probe badBit=Probe.parse(data.replace("knoxA=0x1","knoxA=oops"));
+        assertEquals(13,new Conflict(badBit,null).scanned);
+        assertEquals("INVALID",badBit.get("knoxA"));
+        String full=Files.readString(Paths.get("app/res/raw/diagnostic.sh"));
+        assertEquals(full,Probe.script(full,false));
+        String basic=Probe.script(full,true);
+        assertEquals(full.substring(0,full.indexOf(Probe.EXTENSION))+"exit 0\n",basic);
+        assertFalse(basic.contains("scan_extra"));assertFalse(basic.contains("warranty"));
+        Probe p=SuSession.check(name->child("/bin/cat > work/sent-basic; /bin/cat work/basic"),basic,3500,true);
+        assertTrue(p.basicOnly());assertTrue(p.hasInventory());assertFalse(p.extraFailed());
+        assertEquals(basic,Files.readString(Paths.get("work/sent-basic")));
+    }
 }

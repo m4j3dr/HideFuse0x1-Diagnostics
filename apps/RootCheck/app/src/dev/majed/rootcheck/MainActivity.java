@@ -5,6 +5,7 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import java.util.List;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -39,7 +40,7 @@ public final class MainActivity extends Activity {
     static final int BG=0xFF090E1D, PANEL=0xFF131C2F, EDGE=0xFF28364C, LIGHT=0xFFF4F8FD,
             GRAY=0xFFA7B9C9, SECOND=0xFFD6E1EB, TEAL=0xFFA2B5FF, INK=0xFF111C46,
             ICE=0xFF94CCFF, GOLD=0xFFFFC071, PINK=0xFFFF96A3;
-    static final String BRAND="Root Check", VERSION="1.1.0";
+    static final String BRAND="Root Check", VERSION="1.1.1";
     private LinearLayout body;
     private ScrollView scroll;
     private boolean compact, big;
@@ -197,11 +198,14 @@ public final class MainActivity extends Activity {
         return content;
     }
     private void display(LinearLayout content,boolean request) {
+        display(content,request,false);
+    }
+    private void display(LinearLayout content,boolean request,boolean basic) {
         final Dialog current=dialog;
         if (request) {
-            LinearLayout okay=action("طلب صلاحية الروت",SHIELD,true,v->{
+            LinearLayout okay=action(basic?"بدء الاستعادة بالروت":"طلب صلاحية الروت",SHIELD,true,v->{
                 current.dismiss();
-                start(true);
+                scroll.scrollTo(0,0);session.scan(true,basic);
             });
             okay.setEnabled(true);
             okay.setFilterTouchesWhenObscured(true);
@@ -246,6 +250,18 @@ public final class MainActivity extends Activity {
     }
     private void start(boolean deep){
         scroll.scrollTo(0,0);session.scan(deep);
+    }
+    private void recovery(LinearLayout group){
+        LinearLayout retry=action("استعادة فحص الإضافات",REFRESH,false,t->{
+            if(session.running||session.saving)return;
+            LinearLayout v=sheet("استعادة فحص الإضافات",REFRESH);
+            paragraph(v,"سنعيد قراءة قائمة الإضافات وملفات تعريفها بالروت بالطريقة المبسّطة. يفيد هذا الخيار إذا تعذّر عرض القائمة في الفحص المعمّق.",SECOND);
+            paragraph(v,"ستحل النتيجة الجديدة محل الفحص الحالي. احفظ التقرير أولًا إذا أردت الاحتفاظ به.",GOLD);
+            paragraph(v,"للقراءة فقط. لن تتغير الإضافات أو إعدادات الهاتف. تتطلب مقارنة التعارضات فحصًا معمّقًا.",MINT);
+            display(v,true,true);
+        });
+        retry.setFilterTouchesWhenObscured(true);
+        add(group,retry,10);
     }
     private void hero(Review data){
         boolean busy=session.running||data==null;
@@ -339,7 +355,7 @@ public final class MainActivity extends Activity {
     }
     private void showPlay(){
         LinearLayout v=sheet("سلامة Google Play",SHIELD);
-        for(Review.Row r:session.last.play.rows()){field(v,r,true,false);divider(v,8);}
+        for(Review.Row r:PlayCheck.read(this).rows()){field(v,r,true,false);divider(v,8);}
         paragraph(v,"أوقفت Google خدمة SafetyNet Attestation. يمكنك الاطلاع على نتيجة Play Integrity من المتجر نفسه.",SECOND);
         paragraph(v,"١. من صورة الحساب افتح الإعدادات، ثم «لمحة». اضغط على إصدار متجر Play سبع مرات لإظهار خيارات المطوّر في المتجر.",GRAY);
         paragraph(v,"٢. ارجع إلى إعدادات المتجر، ثم «عام» ثم «خيارات المطوّر». اختر «التحقق من السلامة» ضمن Play Integrity.",GRAY);
@@ -353,6 +369,56 @@ public final class MainActivity extends Activity {
         }),13);
         add(v,action("دليل التحقق من Google",INFO,false,t->openGuide("https://developer.android.com/google/play/integrity/additional-tools")),9);
         display(v,false);
+    }
+    private void diagnoseApp(){
+        LinearLayout v=sheet("تشخيص رسالة رفض تطبيق",GUIDE);
+        paragraph(v,"أدخل نص الخطأ كما ظهر بالعربية أو الإنجليزية، واحذف أي بيانات شخصية. يُحلَّل النص هنا دون روت أو قراءة التطبيقات الأخرى.",SECOND);
+        EditText input=new EditText(this);
+        input.setHint("نص الرسالة أو رمز الخطأ");
+        input.setContentDescription("نص رسالة الرفض");
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setMinLines(3);input.setMaxLines(5);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        input.setSaveEnabled(false);input.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG_RTL);
+        input.setTextSize(15);input.setTextColor(LIGHT);input.setHintTextColor(GRAY);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
+        input.setGravity(Gravity.START|Gravity.TOP);input.setBackground(rounded(BG,14,EDGE));pad(input,12,12);
+        add(v,input,15);
+        paragraph(v,"لا يُحفظ النص ولا يُضاف إلى التقرير.",MINT);
+        add(v,action("تحليل الرسالة",GUIDE,true,t->{
+            String s=input.getText().toString().trim();
+            if(s.isEmpty()){input.setError("أدخل رسالة الخطأ أولًا");return;}
+            AppMessage result=AppMessage.interpret(s);
+            input.getText().clear();
+            showAdvice(result);
+        }),12);
+        dialog.setOnDismissListener(d->input.getText().clear());
+        display(v,false);
+    }
+    private void showAdvice(AppMessage result){
+        LinearLayout v=sheet(result.title,INFO);
+        paragraph(v,result.advice,SECOND);
+        paragraph(v,"هذا تفسير لنص الرسالة فقط. لم يُفحص التطبيق الذي أصدرها.",GRAY);
+        PlayCheck play=PlayCheck.read(this);
+        divider(v,13);
+        for(Review.Row r:play.rows())if(!r.name.equals("Play Integrity"))field(v,r,false,false);
+        if(result==AppMessage.SERVICES||!play.services.equals("مفعّل"))
+            add(v,action("إعدادات خدمات Play",INFO,false,t->openPlaySettings(PlayCheck.SERVICES)),11);
+        if(result==AppMessage.STORE||!play.store.equals("مفعّل"))
+            add(v,action("إعدادات متجر Play",INFO,false,t->openPlaySettings(PlayCheck.STORE)),11);
+        if(result==AppMessage.CERT)
+            add(v,action("دليل اعتماد الجهاز",GUIDE,false,t->openGuide("https://support.google.com/googleplay/answer/7165974?hl=ar")),11);
+        add(v,action("التحقق الرسمي من السلامة",SHIELD,true,t->showPlay()),13);
+        add(v,action("تحليل رسالة أخرى",REFRESH,false,t->diagnoseApp()),9);
+        display(v,false);
+    }
+    private void openPlaySettings(String id){
+        try{
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package",id,null)));
+        }catch(RuntimeException e){message("تعذّر فتح الإعدادات. تحقق من توفر التطبيق في إعدادات الهاتف.");}
     }
     private void chooseLog(){
         if(session.running||session.saving)return;
@@ -372,6 +438,10 @@ public final class MainActivity extends Activity {
         Conflict c=r.analysis;
         LinearLayout intro=card(10);
         add(intro,label("أدلة التعارض",17,LIGHT,true),0);
+        if(r.probe.basicOnly()){
+            paragraph(intro,"يعرض وضع الاستعادة قائمة الإضافات وملفات التعريف فقط. ابدأ فحصًا معمّقًا لمقارنة الملفات والإعدادات والخدمات.",SECOND);
+            add(intro,action("بدء المقارنة بالروت",LAYERS,true,t->askRoot()),11);return;
+        }
         if(!r.probe.hasInventory()){
             paragraph(intro,r.probe.granted()?"لم تتوفر بيانات كافية للمقارنة. أعد الفحص بعد اكتمال الإقلاع.":"ابدأ الفحص المعمّق لقراءة تعريفات الإضافات ومقارنة الملفات والإعدادات والخدمات.",SECOND);
             add(intro,action("بدء المقارنة بالروت",LAYERS,true,t->askRoot()),11);return;
@@ -483,6 +553,7 @@ public final class MainActivity extends Activity {
     private void showRows(Review r) {
         int tab=session.tab;
         if(tab==0){
+            add(body,action("تشخيص رسالة رفض تطبيق",GUIDE,false,t->diagnoseApp()),10);
             if(r.probe.granted()){
                 LinearLayout totals=box(true);
                 int n=0;for(Review.Row row:r.findings)if(row.severity==Review.OK)n++;
@@ -493,8 +564,13 @@ public final class MainActivity extends Activity {
             for(Review.Row item:r.findings) {
                 LinearLayout group=card(10);
                 field(group,item,true,false);
-                if(item.name.equals(Review.ANALYSIS))
-                    add(group,action("عرض الأدلة والحلول",LAYERS,false,v->switchTab(3)),10);
+                if(item.name.equals(Review.ANALYSIS)){
+                    if(r.probe.basicOnly())add(group,action("بدء المقارنة بالروت",LAYERS,false,v->askRoot()),10);
+                    else add(group,action("عرض الأدلة والحلول",LAYERS,false,v->switchTab(3)),10);
+                }
+                if(r.probe.incomplete()&&item.value.equals(r.probe.code))recovery(group);
+                if(r.probe.extraFailed()&&item.value.equals(r.probe.get("extra")))
+                    add(group,action("عرض قائمة الإضافات",LAYERS,false,v->switchTab(1)),10);
                 if(item.name.equals(Review.KNOX))
                     add(group,action("عرض القراءات",CHIP,false,v->showFuse()),10);
                 if((r.probe.status==Probe.Status.UNAVAILABLE||r.probe.status==Probe.Status.BLOCKED)
@@ -508,15 +584,24 @@ public final class MainActivity extends Activity {
             LinearLayout intro=card(10);
             if(!r.probe.hasInventory()) {
                 add(intro,label("بيانات الإضافات غير متاحة",16,LIGHT,true),1);
-                paragraph(intro,r.probe.incomplete()?"تم تأكيد صلاحية الروت، لكن بيانات الإضافات لم تكتمل. أعد الفحص.":r.probe.granted()?"تعذّرت قراءة مجلد الإضافات. راجع مدير الروت لمعرفة ما هو مثبت.":"يتطلب عرض الإضافات فحصًا معمّقًا ناجحًا بالروت.",GRAY);
+                paragraph(intro,r.probe.incomplete()?"تأكّدت صلاحية الروت. جرّب القراءة المبسّطة لاستعادة القائمة.":r.probe.granted()?"تعذّرت قراءة مجلد الإضافات. راجع مدير الروت لمعرفة ما هو مثبت.":"يمكنك قراءة القائمة بالروت أو بدء فحص معمّق لمقارنة الإضافات.",GRAY);
+                recovery(intro);
                 return;
             }
             add(intro,label("الإضافات المفحوصة  ·  "+r.probe.modules.size(),16,LIGHT,true),1);
+            int active=r.probe.modules.size()-r.probe.disabled-r.probe.pending;
+            String states="مفعّلة "+active+"   ·   معطّلة "+r.probe.disabled;
+            if(r.probe.pending>0)states+="   ·   بانتظار الإزالة "+r.probe.pending;
+            add(intro,label(states,14,MINT,false),6);
             paragraph(intro,Review.CAUTION,GRAY);
             if(r.probe.get("inventory").equals("partial"))
                 paragraph(intro,"الفحص جزئي بسبب حدّ المجلدات أو وجود روابط.",GOLD);
+            if(r.probe.basicOnly()){
+                paragraph(intro,"وضع الاستعادة يعرض القائمة دون مقارنة التعارضات.",ICE);
+                add(intro,action("بدء المقارنة بالروت",LAYERS,false,t->askRoot()),10);
+            }else recovery(intro);
             List<Review.Row> modules=r.moduleRows(true);
-            int limit=session.showAll ? modules.size() : Math.min(12,modules.size());
+            int limit=session.showAll ? modules.size() : Math.min(20,modules.size());
             for(int i=0;i<limit;i++){
                 final int index=i;
                 LinearLayout item=card(10);field(item,modules.get(i),true,true);

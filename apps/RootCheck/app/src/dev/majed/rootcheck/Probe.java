@@ -80,6 +80,8 @@ final class Probe {
         return new Probe(Status.GRANTED,f,new ArrayList<>(),code);
     }
     boolean incomplete(){ return granted()&&!code.isEmpty(); }
+    boolean basicOnly(){return "basic".equals(get("extra"));}
+    boolean extraFailed(){return get("extra").startsWith("EXTRA-");}
     private Probe(Status s,Map<String,String> f, List<Module> m,String diagnostic) {
         code=diagnostic;status=s;fields=Collections.unmodifiableMap(f);
         int rm=0,off=0,bad=0;
@@ -109,6 +111,13 @@ final class Probe {
     static Probe parse(String input) {
         if(input==null || input.length()>OUTPUT_LIMIT || input.indexOf(0)>=0)return invalid();
         String msg=input.replace("\r\n","\n");
+        if(msg.contains("\nend\nRC/2\n")){
+            if(!msg.endsWith("\ncomplete\n"))return invalid();
+            return fromSession(msg,"",false);
+        }
+        return parseCore(msg,false);
+    }
+    private static Probe parseCore(String msg,boolean inventoryOnly) {
         if(!msg.startsWith("RC/1\n")||!msg.endsWith("\nend\n"))return invalid();
         String[] lines=msg.split("\n",-1);
         Map<String,String> f=new HashMap<>();
@@ -129,12 +138,12 @@ final class Probe {
                 current=new Module(a);items.add(current);continue;
             }
             if(Fuse.field(key)){
-                if(!Fuse.accept(f,key,val))return invalid();
+                if(inventoryOnly||!Fuse.accept(f,key,val))return invalid();
                 continue;
             }
             if(key.equals("scope")||key.equals("declared")||key.equals("cfg")||
                     key.equals("svc")||key.equals("target")||key.equals("replace")){
-                if(++facts>3900||current==null||!current.record(key,val,pool))return invalid();
+                if(inventoryOnly||++facts>3900||current==null||!current.record(key,val,pool))return invalid();
                 continue;
             }
             if(f.containsKey(key))return invalid();
@@ -162,6 +171,62 @@ final class Probe {
         if(f.containsKey("staged")&&Integer.parseInt(f.get("staged"))>128)return invalid();
         return new Probe(Status.GRANTED,f,items,"");
     }
+    // RC/1 ends before any optional work. A truncated or invalid RC/2 can never
+    // supply identity, inventory or enablement. Keep only complete owner groups.
+    static Probe fromSession(String msg,String fault,boolean basic) {
+        int end=msg.indexOf("\nend\n");
+        if(end<0||end>20000||msg.length()>OUTPUT_LIMIT||msg.indexOf(0)>=0)return invalid();
+        Probe core=parseCore(msg.substring(0,end+5),true);
+        if(!core.granted())return core;
+        String tail=msg.substring(end+5);
+        Map<String,String> data=new HashMap<>(core.fields);
+        List<Module> modules=new ArrayList<>(core.modules);
+        if(!fault.isEmpty())data.put("extra",fault);
+        else if(basic&&tail.isEmpty())data.put("extra","basic");
+        else if(!basic&&tail.startsWith("RC/2\n")&&tail.endsWith("\ncomplete\n")){
+            data.put("extended","1");
+            if(!merge(tail.substring(5,tail.length()-9),data,modules))
+                data.put("extra","EXTRA-RECORD");
+        }else data.put("extra","EXTRA-DATA");
+        return new Probe(Status.GRANTED,data,modules,"");
+    }
+    private static boolean merge(String body,Map<String,String> fields,List<Module> modules) {
+        Map<String,Integer> owners=new HashMap<>(), pool=new HashMap<>();
+        for(int i=0;i<modules.size();i++)if(modules.get(i).enabled())owners.put(modules.get(i).id,i);
+        Set<Integer> seen=new HashSet<>(),bad=new HashSet<>();
+        Integer index=null;
+        boolean ok=true,inModules=false;
+        int at=0,records=0;
+        while(at<body.length()){
+            int stop=body.indexOf('\n',at);
+            if(stop<0||++records>4100){ok=false;if(index!=null)bad.add(index);break;}
+            String line=body.substring(at,stop);
+            at=stop+1;
+            if(line.startsWith("owner=")){
+                inModules=true;
+                index=owners.get(line.substring(6));
+                if(index==null)ok=false;
+                else if(!seen.add(index))bad.add(index);
+                continue;
+            }
+            int sep=line.indexOf('=');
+            String key=sep>0?line.substring(0,sep):"",value=line.substring(sep+1);
+            if(!inModules&&Fuse.field(key)){
+                if(!Fuse.accept(fields,key,value)){Fuse.accept(fields,key,"invalid");ok=false;}
+            }else if(index==null)ok=false;
+            else if(!bad.contains(index)&&(line.length()>198||!modules.get(index).record(key,value,pool)))
+                bad.add(index);
+        }
+        for(int i:owners.values()){
+            Module m=modules.get(i);
+            if(bad.contains(i)||m.scope.isEmpty()){
+                // Drop even previously accepted facts for a malformed or duplicate owner.
+                modules.set(i,new Module(new String[]{m.id,"0","0",m.problem}));
+                ok=false;
+            }
+        }
+        return ok;
+    }
     static String bounded(InputStream stream, int n) throws IOException {
         try (InputStream source=stream; ByteArrayOutputStream target=new ByteArrayOutputStream()){
             byte[] data=new byte[2048];int count;
@@ -173,10 +238,16 @@ final class Probe {
         }
     }
     // Only the fixed resource inside the signed APK is sent. Never accept commands from intents.
-    static Probe run(android.content.res.Resources res) throws InterruptedException {
+    static final String EXTENSION="# RC2_READ_ONLY_EXTENSIONS\n";
+    static String script(String full,boolean basic)throws IOException{
+        int cut=full.indexOf(EXTENSION);
+        if(cut<=0||cut!=full.lastIndexOf(EXTENSION))throw new IOException("script boundary");
+        return basic?full.substring(0,cut)+"exit 0\n":full;
+    }
+    static Probe run(android.content.res.Resources res,boolean basic) throws InterruptedException {
         final String check;
-        try { check=bounded(res.openRawResource(R.raw.diagnostic),20000); }
+        try { check=script(bounded(res.openRawResource(R.raw.diagnostic),20000),basic); }
         catch(Exception e){return new Probe(Status.ERROR,"APP-SCRIPT");}
-        return SuSession.check(name -> new ProcessBuilder(name).start(),check,45000);
+        return SuSession.check(name -> new ProcessBuilder(name).start(),check,45000,basic);
     }
 }

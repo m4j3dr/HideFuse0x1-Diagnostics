@@ -39,13 +39,24 @@ rm -f -- work/script-received
 mkdir -p work/ui/com/android/tools work/fake-bin
 printf 'android_merged_manifest=%s/app/AndroidManifest.xml\nandroid_resource_apk=%s/work/resources.apk\nandroid_custom_package=%s\n' \
     "$PWD" "$PWD" "$pkg" > work/ui/com/android/tools/test_config.properties
-cat > work/fake-bin/su <<'MOCK'
+rm -f work/script-received work/compat-received
+sed '/^# RC2_READ_ONLY_EXTENSIONS$/,$d' app/res/raw/diagnostic.sh >work/script-basic
+printf 'exit 0\n' >>work/script-basic
+cat >work/fake-bin/su <<'MOCK'
 #!/bin/sh
 printf 'requested\n' >> work/requests
 /bin/sleep 0.45
 [ "$#" -eq 0 ] || exit 1
-/bin/cat > work/script-received
-/bin/cat work/data
+/bin/cat > work/mock-request
+if /usr/bin/cmp -s work/mock-request work/script-basic; then
+    /bin/cat work/mock-request >work/compat-received
+    /bin/cat work/basic
+elif /usr/bin/cmp -s work/mock-request app/res/raw/diagnostic.sh; then
+    /bin/cat work/mock-request >work/script-received
+    /bin/cat work/data
+else
+    exit 10
+fi
 MOCK
 chmod 700 work/fake-bin/su
 cp="work/classes:work/ui:$(printf '%s:' "$libs"/*.jar)"
@@ -55,3 +66,4 @@ PATH="$PWD/work/fake-bin" "$java_bin" -Xmx2200m -Djava.awt.headless=true \
     -Drobolectric.offline=true -Drobolectric.dependency.dir="$libs" \
     -cp "$cp" org.junit.runner.JUnitCore "$pkg.ScreenTest" "$pkg.ReportTest"
 cmp app/res/raw/diagnostic.sh work/script-received
+cmp work/script-basic work/compat-received

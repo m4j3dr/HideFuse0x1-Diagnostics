@@ -82,8 +82,11 @@ final class Review {
         if(p.incomplete()) {
             add(WARN,"الفحص الإضافي",p.code,
                     p.code.equals("SCAN-TIME")?"تأكّدت صلاحية الروت، ثم انتهت المهلة أثناء الفحص. أعد المحاولة بعد اكتمال الإقلاع.":
-                    "تأكّدت صلاحية الروت. لم تكتمل بقية البيانات، لذلك لم نعرض نتائج جزئية للإضافات.");
+                    "تأكّدت صلاحية الروت ولم تصل قائمة مكتملة. جرّب استعادة فحص الإضافات.");
         } else if(p.granted()) {
+            if(p.extraFailed())add(WARN,"القراءة المعمّقة",p.get("extra"),
+                    p.get("extra").equals("EXTRA-RECORD")?"استُبعدت بيانات إضافية غير مكتملة. يعرض التقرير النتائج التي أمكن التحقق منها فقط.":
+                    "توقف التحليل الإضافي بعد قراءة القائمة. أعد الفحص المعمّق لاستكمال المقارنة.");
             String sel=p.policy();
             if(sel.equals("Enforcing"))add(OK,"سياسة SELinux",sel,"النظام يطبّق قيود الوصول.");
             else if(sel.equals("Permissive")||sel.equals("Disabled"))add(WARN,"سياسة SELinux",sel,"سياسة الحماية غير مُطبّقة بالكامل. راجع إعدادات النظام والنواة مع مطوّر الروم.");
@@ -106,7 +109,8 @@ final class Review {
             if(p.hasInventory()){
                 int n=p.modules.size(),active=n-p.disabled-p.pending;
                 boolean attention=!analysis.issues.isEmpty()||analysis.partial;
-                add(attention?WARN:active==0?INFO:OK,ANALYSIS,analysis.issues.isEmpty()?analysis.partial?"فحص جزئي":active==0?"لا عناصر":"لا تداخل ظاهر":
+                if(p.basicOnly())add(INFO,ANALYSIS,"لم تُجرَ المقارنة","اقتصر فحص الإضافات على القائمة وحالة التفعيل وملفات التعريف.");
+                else add(attention?WARN:active==0?INFO:OK,ANALYSIS,analysis.issues.isEmpty()?analysis.partial?"فحص جزئي":active==0?"لا عناصر":"لا تداخل ظاهر":
                     "للمراجعة "+analysis.issues.size(),analysis.summary());
                 add(p.flagged>0?WARN:OK,"ملفات الإضافات",p.flagged>0?"للمراجعة "+p.flagged:"فُحص "+n,
                         p.flagged>0?"راجع الإضافات المميزة في تبويب الإضافات وتحقّق من حزمها الأصلية.":
@@ -142,14 +146,20 @@ final class Review {
         else if(!p.granted()) {title="تعذّر تأكيد الروت";summary="راجع نتيجة طلب الصلاحية. لم تُفحص الإضافات."; }
         else {
             title="الروت يعمل";
-            if(!analysis.issues.isEmpty())summary="راجع تبويب التعارضات. عدد النتائج "+analysis.issues.size()+".";
+            if(p.basicOnly()&&p.hasInventory())summary="قراءة مبسّطة. عدد الإضافات "+p.modules.size()+"، منها "+p.disabled+" معطّلة.";
+            else if(p.extraFailed()&&p.hasInventory())summary="قُرئت "+p.modules.size()+" إضافة. التحليل الإضافي غير مكتمل.";
+            else if(!analysis.issues.isEmpty())summary="راجع تبويب التعارضات. عدد النتائج "+analysis.issues.size()+".";
             else if(errors+alerts>0)summary="عدد البنود التي تحتاج إلى مراجعة "+(errors+alerts)+".";
             else if(!p.hasInventory())summary="نجح طلب الصلاحية. تعذّر فحص مجلد الإضافات.";
             else summary="لم تظهر مشكلات في الفحوص المتاحة.";
         }
     }
     String stamp(String format){return new SimpleDateFormat(format,Locale.US).format(new Date(phone.time));}
-    String level(){return probe.incomplete()||analysis.partial?"فحص جزئي":probe.granted()?"فحص معمّق":probe.status==NOT_RUN?"فحص الجهاز":"فحص جزئي";}
+    String level(){
+        if(probe.basicOnly())return "فحص مبسّط";
+        if(probe.status==NOT_RUN)return "فحص الجهاز";
+        return probe.hasInventory()&&!analysis.partial?"فحص معمّق":"فحص جزئي";
+    }
     List<Row> moduleRows(boolean names) {
         ArrayList<Row> rows=new ArrayList<>();
         int i=0;
@@ -157,7 +167,7 @@ final class Review {
             i++;
             int issues=analysis.involvement[i-1];
             String note=issues>0?" نتائج مرتبطة بها في تبويب التعارضات "+issues+".":"";
-            if(m.enabled()&&!m.scope.equals("ok"))note+=" لم يكتمل فحص جميع ملفاتها.";
+            if(!probe.basicOnly()&&m.enabled()&&!m.scope.equals("ok"))note+=" لم يكتمل فحص جميع ملفاتها.";
             rows.add(new Row(issues>0||m.needsReview()?WARN:INFO,
                     names&&!m.id.equals("?")?m.id:"الإضافة "+i,m.state(),m.detail()+note));
         }

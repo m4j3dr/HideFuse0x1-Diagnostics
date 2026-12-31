@@ -1,26 +1,40 @@
-# فاحص الروت 1.1.0 · RootCheck
+# فاحص الروت 1.1.1 · RootCheck
 
-[تنزيل APK · Download APK](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.1.0/RootCheck-1.1.0.apk) · [ملاحظات الإصدار · Release notes](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/tag/apps-v1.1.0) · [SHA-256](SHA256SUMS) · [MIT](../LICENSE)
+[تنزيل APK · Download APK](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/download/apps-v1.1.1/RootCheck-1.1.1.apk) · [ملاحظات الإصدار · Release notes](https://github.com/m4j3dr/HideFuse0x1-Diagnostics/releases/tag/apps-v1.1.1) · [SHA-256](SHA256SUMS) · [MIT](../LICENSE)
 
 ## العربية
 
-يجمع الإصدار 1.1.0 فحص الروت والفيوز في تطبيق واحد بواجهة عربية لأندرويد 9 فأحدث. يمكنك تثبيته مباشرة فوق فاحص الروت 1.0.1. إذا ثبّتّ تطبيق الفيوز المستقل سابقًا، يمكنك حذفه يدويًا بعد التحديث. إضافة التشخيص اختيارية.
+يجمع الإصدار 1.1.1 فحص الروت والفيوز في تطبيق واحد بواجهة عربية لأندرويد 9 فأحدث. يمكنك تثبيته مباشرة فوق فاحص الروت 1.1.0. إضافة التشخيص اختيارية.
+
+### استعادة قائمة الإضافات
+
+يقرأ التطبيق قائمة الإضافات أولًا، فتظل القائمة المكتملة متاحة إذا انقطع تحليل التعارضات. إذا ظهر `SCAN-DATA` وغابت القائمة، احفظ تقريرك ثم افتح **الإضافات** واختر **استعادة فحص الإضافات** ثم **بدء الاستعادة بالروت**. تستبدل القراءة المبسّطة النتيجة الحالية وتعرض الإضافات وحالة تفعيلها وملفات تعريفها دون تغييرها. اختر **بدء المقارنة بالروت** إذا أردت فحص التعارضات أيضًا.
+
+### استخدام التطبيق
 
 1. افتح التطبيق للاطلاع على معلومات الإقلاع ووضع SELinux والتخزين دون روت. اختر الفحص المعمّق ووافق على طلب الروت إن أردت قراءة معلومات إضافية. تظهر نتيجة صلاحية الروت منفصلة عن حالة فحص الإضافات.
 2. اضغط **فحص الفيوز** لمقارنة قراءات مؤشر ضمان Knox. قد تتوفر قراءتان في الفحص العادي وحتى ست في الفحص المعمّق. يبيّن التطبيق أي قراءات متعارضة أو غير متاحة. لا يمكن تأكيد حالة الفيوز المادي أو إعادة ضبطه من هذه البيانات.
 3. افتح **التعارضات** لمراجعة الأدلة والتوصيات. يفحص التطبيق حتى 128 مجلد إضافة، ويقارن الملفات والإعدادات والخدمات. يمكنك اختيار سجل نصّي لتحليله محليًا. التنبيه وحده لا يثبت سبب العطل.
-4. اضغط **التقرير** لنسخ النتائج أو حفظها بصيغة TXT أو PDF. راجع معلومات الجهاز قبل المشاركة. تُستبعد معرّفات الإضافات افتراضيًا، ولا يتضمن التقرير نص السجل أو مسارات الملفات أو قيم إعدادات الإضافات.
+4. اختر **تشخيص رسالة رفض تطبيق** وأدخل نص الخطأ بالعربية أو الإنجليزية بعد إزالة بياناتك الشخصية. يفسّر التطبيق النص محليًا دون روت، ولا يقرأ التطبيق الآخر أو يحفظ النص أو يضيفه إلى التقرير.
+5. اضغط **التقرير** لنسخ النتائج أو حفظها بصيغة TXT أو PDF. راجع معلومات الجهاز قبل المشاركة. تُستبعد معرّفات الإضافات افتراضيًا، ولا يتضمن التقرير نص السجل أو مسارات الملفات أو قيم إعدادات الإضافات.
 
 لا يطلب التطبيق إذن الإنترنت ولا يغيّر خصائص النظام أو حالة الإضافات. يعرض قسم **سلامة Google Play** توفّر مكوّنات Google ويرشدك إلى التحقق الرسمي في المتجر. لا يُصدر التطبيق حكمًا على سلامة الجهاز.
 
 ## English
 
-RootCheck 1.1.0 combines root and Knox diagnostics in one Arabic-language app for Android 9 or later. Install it over RootCheck 1.0.1. If you previously installed the separate fuse app, you can remove it manually after updating. The shell module is optional.
+RootCheck 1.1.1 combines root and Knox diagnostics in one Arabic-language app for Android 9 or later. Install it over RootCheck 1.1.0. The shell module is optional.
+
+### Recovering the module list
+
+The app reads the module list first, so a completed list remains available if conflict analysis is interrupted. If `SCAN-DATA` appears and the list is missing, save your report, open **الإضافات** (Modules), select **استعادة فحص الإضافات** (Recover module list) and confirm **بدء الاستعادة بالروت** (Start recovery with root). This read-only scan replaces the current result with the module list, status and metadata. Choose **بدء المقارنة بالروت** to run the full comparison.
+
+### Using the app
 
 1. Open the app for basic boot, SELinux and storage information without root. Choose and approve a deep scan for more details. The app reports root access separately from module scan completion.
 2. Tap **فحص الفيوز** to compare Knox Warranty Bit readings. A basic scan can display two readings and a deep scan up to six. Missing and conflicting readings are identified. Software readings cannot certify or reset the physical eFuse.
 3. Open **التعارضات** to review evidence and recommendations. The app checks up to 128 module directories and compares files, settings and service definitions. You can select a text log for local analysis. A warning alone does not establish the cause of a problem.
-4. Tap **التقرير** to copy the results or save a TXT or PDF report. Review device details before sharing. Reports omit module IDs by default and exclude raw log text, file paths and module setting values.
+4. Tap **تشخيص رسالة رفض تطبيق** to interpret an error message in Arabic or English. Remove personal information before entering the message. RootCheck processes the text locally without root. It does not inspect the other app, save the message or include it in reports.
+5. Tap **التقرير** to copy the results or save a TXT or PDF report. Review device details before sharing. Reports omit module IDs by default and exclude raw log text, file paths and module setting values.
 
 RootCheck requests no internet permission and leaves system properties and module state unchanged. **سلامة Google Play** checks the availability of Google components and directs you to the official check in the Play Store. RootCheck does not issue an integrity verdict.
 
@@ -49,9 +63,9 @@ bash apps/build.sh --sign "$HOME/diagnostics.p12" diagnostics
 
 ## التحقق من المصدر · Verify the release
 
-نزّل ملف `RootCheck-1.1.0.apk` إلى مجلد التنزيلات، ثم ابنِ التطبيق من المصدر. يتحقق السكربت من بصمة الملف المنشور ويقارن محتويات الحزمتين، بما فيها ملفات التنفيذ والموارد وملف تعريف التطبيق. يستثني سجلات التوقيع واختلافات تغليف ZIP.
+نزّل ملف `RootCheck-1.1.1.apk` إلى مجلد التنزيلات، ثم ابنِ التطبيق من المصدر. يتحقق السكربت من بصمة الملف المنشور ويقارن محتويات الحزمتين، بما فيها ملفات التنفيذ والموارد وملف تعريف التطبيق. يستثني سجلات التوقيع واختلافات تغليف ZIP.
 
-Save `RootCheck-1.1.0.apk` in your Downloads directory and build the unsigned APK first. The verifier checks the published SHA-256 digest, then compares every application entry, including the manifest, DEX and resources. It excludes signing records and ZIP packaging differences. Use the tested toolchain for byte comparisons.
+Save `RootCheck-1.1.1.apk` in your Downloads directory and build the unsigned APK first. The verifier checks the published SHA-256 digest, then compares every application entry, including the manifest, DEX and resources. It excludes signing records and ZIP packaging differences. Use the tested toolchain for byte comparisons.
 
 ```bash
 python3 apps/verify.py "$HOME/Downloads"
@@ -59,9 +73,9 @@ python3 apps/verify.py "$HOME/Downloads"
 
 ## الاختبارات · Tests
 
-تستخدم الاختبارات بيانات محاكاة. لا تحتاج إلى هاتف أو صلاحيات الروت. تشمل قراءة القيم المتعارضة ورفض الإذن والتحقق من ملفات الإضافات وخصوصية التقرير. تُختبر الواجهة واستخراج التقارير باستخدام Robolectric، مع أداة روت وهمية.
+تستخدم الاختبارات بيانات محاكاة. لا تحتاج إلى هاتف أو صلاحيات الروت. تشمل القراءات المتعارضة ورفض الإذن وانقطاع التحليل بعد قراءة القائمة واستعادة الإضافات وخصوصية التقارير. تُختبر الواجهة واستخراج التقارير باستخدام Robolectric، مع أداة روت وهمية.
 
-The first command runs offline parsing, access and module metadata checks. The optional UI suite runs against Android API 35 with simulated data. It tests consent, rotation, small displays, redaction and export. No phone or live root access is required.
+The first command runs offline parsing, access and module metadata checks. The optional UI suite runs against Android API 35 with simulated data. It tests consent, interrupted analysis, module list recovery, message privacy, rotation, small displays and report export. No phone or live root access is required.
 
 ```bash
 bash apps/test.sh

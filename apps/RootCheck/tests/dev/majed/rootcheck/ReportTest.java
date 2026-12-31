@@ -166,4 +166,25 @@ public class ReportTest {
         assertEquals(3600,a.paths);assertEquals(1,a.issues.size());
         assertEquals(30,a.issues.get(0).count);assertEquals(120,a.issues.get(0).owners.size());
     }
+    @Test public void messageCategoriesAndReducedReport()throws Exception {
+        assertEquals(AppMessage.ROOT,AppMessage.interpret("تَمَّ اكتشاف الرُّوت"));
+        assertEquals(AppMessage.ROOT,AppMessage.interpret("تم الكشف عن الروت"));
+        assertEquals(AppMessage.ROOT,AppMessage.interpret("This app does not work on rooted devices."));
+        assertEquals(AppMessage.INTEGRITY,AppMessage.interpret("Play Integrity failed"));
+        assertEquals(AppMessage.NETWORK,AppMessage.interpret("Play Integrity NETWORK_ERROR"));
+        assertEquals(AppMessage.CERT,AppMessage.interpret("هذا الجهاز غير مُعتمَد"));
+        assertEquals(AppMessage.RETRY,AppMessage.interpret("GOOGLE_SERVER_UNAVAILABLE"));
+        assertEquals(AppMessage.STORE,AppMessage.interpret("Play Integrity PLAY_STORE_VERSION_OUTDATED"));
+        assertEquals(AppMessage.SERVICES,AppMessage.interpret("PLAY_SERVICES_VERSION_OUTDATED"));
+        for(String unclear:new String[]{"root cause","لم يتم اكتشاف الروت","No root detected","Device is not rooted","Root access required","غير معروف","-15",""})
+            assertEquals(unclear,AppMessage.UNKNOWN,AppMessage.interpret(unclear));
+        Probe p=Probe.fromSession(Files.readString(Paths.get("work/basic")),"",true);
+        Review r=new Review(phone(),p);
+        assertFalse(r.fuse.deep);assertTrue(r.analysis.issues.isEmpty());
+        String text=new Report(r,false).text();
+        assertTrue(text.contains("فحص مبسّط"));assertTrue(text.contains("لم تُجرَ المقارنة"));
+        assertFalse(text.contains("لا تداخل ظاهر"));assertFalse(text.contains("GoodMod"));
+        assertFalse(text.contains("لم يكتمل فحص جميع ملفاتها"));
+        assertTrue(text.contains("الإجمالي 9"));
+    }
 }

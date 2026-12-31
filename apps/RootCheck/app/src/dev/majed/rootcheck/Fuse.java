@@ -71,7 +71,7 @@ final class Fuse {
     final boolean deep;
     final int count;
     Fuse(Bit[] basic,Probe p){
-        values[0]=basic[0];values[1]=basic[1];deep=p.granted()&&!p.incomplete();
+        values[0]=basic[0];values[1]=basic[1];deep=p.granted()&&p.get("extended").equals("1");
         for(int i=0;i<4;i++){
             String x=p.get("knox"+(char)('A'+i));
             values[i+2]=deep&&!x.isEmpty()?Bit.valueOf(x):Bit.NONE;

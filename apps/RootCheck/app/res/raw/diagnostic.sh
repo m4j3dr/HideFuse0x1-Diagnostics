@@ -48,6 +48,88 @@ while read -r dev mount type opts rest; do
 done < /proc/mounts
 printf 'data=%s\n' "$data"
 
+base=/data/adb/modules
+state=unknown
+if [ -d "$base" ] && [ ! -L "$base" ] && [ -r "$base" ] && [ -x "$base" ]; then
+  state=ok
+  n=0
+  for folder in "$base"/*; do
+    [ -d "$folder" ] || continue
+    [ -L "$folder" ] && { state=partial; continue; }
+    key=${folder##*/}
+    case "$key" in lost+found|modules_update) continue ;; esac
+    if [ "$n" -ge 128 ]; then state=partial; break; fi
+    n=$((n+1))
+    disabled=0
+    pending=0
+    [ -f "$folder/disable" ] && disabled=1
+    [ -f "$folder/remove" ] && pending=1
+    p="$folder/module.prop"
+    case "$key" in
+      ''|*[!A-Za-z0-9_.-]*)
+        printf 'mod=?|%s|%s|folder\n' "$disabled" "$pending"
+        continue ;;
+    esac
+    if [ "${#key}" -gt 84 ]; then
+      printf 'mod=?|%s|%s|folder\n' "$disabled" "$pending"
+      continue
+    fi
+    if [ ! -x "$folder" ] || [ -L "$p" ]; then result=unreadable
+    elif [ ! -f "$p" ]; then result=missing
+    elif [ ! -r "$p" ]; then result=unreadable
+    elif [ ! -s "$p" ]; then result=empty
+    else
+      result=ok
+      mid=''
+      cnt=0
+      ver=''
+      named=0
+      cr=$(printf '\r')
+      hascr=0
+      props=$(/system/bin/head -c 16385 "$p")
+      if [ "$?" != 0 ] || [ "${#props}" -gt 16384 ]; then result=unreadable
+      else
+        result=$(printf '%s\n' "$props" | (
+          while IFS= read -r line; do
+            case "$line" in *"$cr") hascr=1; line=${line%"$cr"} ;; esac
+            case "$line" in
+              id=*) mid=${line#id=}; cnt=$((cnt+1)) ;;
+              name=?*) named=1 ;;
+              versionCode=*) ver=${line#versionCode=} ;;
+            esac
+          done
+          if [ "$cnt" != 1 ] || [ -z "$mid" ]; then result=identity
+          elif [ "$mid" != "$key" ]; then result=mismatch
+          elif [ "$named" != 1 ]; then result=name
+          else
+            case "$ver" in ''|*[!0-9]*) result=version ;; esac
+            if [ "$hascr" = 1 ] && [ "$result" = ok ]; then result=lines; fi
+          fi
+          printf '%s' "$result"
+        ))
+        [ -n "$result" ] || result=unreadable
+      fi
+    fi
+    printf 'mod=%s|%s|%s|%s\n' "$key" "$disabled" "$pending" "$result"
+  done
+fi
+printf 'inventory=%s\n' "$state"
+stage=/data/adb/modules_update
+count=0
+if [ -d "$stage" ] && [ -r "$stage" ] && [ -x "$stage" ] && [ ! -L "$stage" ]; then
+  for f in "$stage"/*; do
+    [ -d "$f" ] && [ ! -L "$f" ] || continue
+    count=$((count+1))
+    [ "$count" -ge 128 ] && break
+  done
+  printf 'staged=%s\n' "$count"
+elif [ ! -e "$stage" ] && [ -x /data/adb ]; then
+  printf 'staged=0\n'
+fi
+printf 'end\n'
+# RC2_READ_ONLY_EXTENSIONS
+# The inventory is complete before any optional reads. A recovery request stops above.
+printf 'RC/2\n'
 # Read only the warranty bit. Never send unrelated boot parameters to the app.
 warranty() {
   [ -n "$2" ] || return 0
@@ -193,93 +275,42 @@ scan_extra() {
   if [ "$limited" = 1 ]; then printf 'scope=partial\n'; else printf 'scope=ok\n'; fi
 }
 
-base=/data/adb/modules
-state=unknown
-if [ -d "$base" ] && [ ! -L "$base" ] && [ -r "$base" ] && [ -x "$base" ]; then
-  state=ok
+# Re-open only enabled directories. Never use an ID from module.prop as a path.
+# Avoid splitting "|"-delimited shell patterns, which are alternations in mksh.
+read_declared() {
+  [ -f "$1" ] && [ ! -L "$1" ] && [ -r "$1" ] || return
+  props=$(/system/bin/head -c 16385 "$1")
+  if [ "$?" != 0 ] || [ "${#props}" -gt 16384 ]; then return; fi
+  printf '%s\n' "$props" | (
+    mid=''
+    cnt=0
+    cr=$(printf '\r')
+    while IFS= read -r line; do
+      case "$line" in
+        id=*) mid=${line#id=}; mid=${mid%"$cr"}; cnt=$((cnt+1)) ;;
+      esac
+    done
+    case "$mid" in
+      ''|*[!a-zA-Z0-9_.-]*) ;;
+      *) if [ "$cnt" = 1 ] && [ "${#mid}" -le 84 ]; then printf 'declared=%s\n' "$mid"; fi ;;
+    esac
+  )
+}
+if [ "$state" != unknown ] && [ -d "$base" ] && [ ! -L "$base" ] && [ -r "$base" ] && [ -x "$base" ]; then
   n=0
   for folder in "$base"/*; do
-    [ -d "$folder" ] || continue
-    [ -L "$folder" ] && { state=partial; continue; }
+    [ -d "$folder" ] && [ ! -L "$folder" ] || continue
     key=${folder##*/}
     case "$key" in lost+found|modules_update) continue ;; esac
-    if [ "$n" -ge 128 ]; then state=partial; break; fi
+    [ "$n" -lt 128 ] || break
     n=$((n+1))
-    disabled=0
-    pending=0
-    [ -f "$folder/disable" ] && disabled=1
-    [ -f "$folder/remove" ] && pending=1
-    p="$folder/module.prop"
-    declared=""
-    case "$key" in
-      ''|*[!A-Za-z0-9_.-]*)
-        printf 'mod=?|%s|%s|folder\n' "$disabled" "$pending"
-        continue ;;
-    esac
-    if [ "${#key}" -gt 84 ]; then
-      printf 'mod=?|%s|%s|folder\n' "$disabled" "$pending"
-      continue
-    fi
-    if [ ! -x "$folder" ] || [ -L "$p" ]; then result=unreadable
-    elif [ ! -f "$p" ]; then result=missing
-    elif [ ! -r "$p" ]; then result=unreadable
-    elif [ ! -s "$p" ]; then result=empty
-    else
-      result=ok
-      mid=''
-      cnt=0
-      ver=''
-      named=0
-      cr=$(printf '\r')
-      hascr=0
-      props=$(/system/bin/head -c 16385 "$p")
-      if [ "$?" != 0 ] || [ "${#props}" -gt 16384 ]; then result=unreadable
-      else
-        result=$(printf '%s\n' "$props" | (
-          while IFS= read -r line; do
-            case "$line" in *"$cr") hascr=1; line=${line%"$cr"} ;; esac
-            case "$line" in
-              id=*) mid=${line#id=}; cnt=$((cnt+1)) ;;
-              name=?*) named=1 ;;
-              versionCode=*) ver=${line#versionCode=} ;;
-            esac
-          done
-          if [ "$cnt" != 1 ] || [ -z "$mid" ]; then result=identity
-          elif [ "$mid" != "$key" ]; then result=mismatch
-          elif [ "$named" != 1 ]; then result=name
-          else
-            case "$ver" in ''|*[!0-9]*) result=version ;; esac
-            if [ "$hascr" = 1 ] && [ "$result" = ok ]; then result=lines; fi
-          fi
-          printf '%s' "$result"
-          case "$mid" in
-            ''|*[!a-zA-Z0-9_.-]*) ;;
-            *) if [ "$cnt" = 1 ] && [ "${#mid}" -le 84 ]; then printf '|%s' "$mid"; fi ;;
-          esac
-        ))
-        case "$result" in *'|'*) declared=${result#*|}; result=${result%%|*} ;; esac
-        [ -n "$result" ] || result=unreadable
-      fi
-    fi
-    printf 'mod=%s|%s|%s|%s\n' "$key" "$disabled" "$pending" "$result"
-    if [ "$disabled" = 0 ] && [ "$pending" = 0 ]; then
-      [ -n "$declared" ] && printf 'declared=%s\n' "$declared"
-      scan_extra "$folder"
-    fi
+    case "$key" in ''|*[!a-zA-Z0-9_.-]*) continue ;; esac
+    [ "${#key}" -le 84 ] && [ -x "$folder" ] && [ -r "$folder" ] || continue
+    if [ -f "$folder/disable" ] || [ -f "$folder/remove" ]; then continue; fi
+    printf 'owner=%s\n' "$key"
+    read_declared "$folder/module.prop"
+    scan_extra "$folder"
   done
 fi
-printf 'inventory=%s\n' "$state"
-stage=/data/adb/modules_update
-count=0
-if [ -d "$stage" ] && [ -r "$stage" ] && [ -x "$stage" ] && [ ! -L "$stage" ]; then
-  for f in "$stage"/*; do
-    [ -d "$f" ] && [ ! -L "$f" ] || continue
-    count=$((count+1))
-    [ "$count" -ge 128 ] && break
-  done
-  printf 'staged=%s\n' "$count"
-elif [ ! -e "$stage" ] && [ -x /data/adb ]; then
-  printf 'staged=0\n'
-fi
-printf 'end\n'
+printf 'complete\n'
 exit 0

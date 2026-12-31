@@ -31,12 +31,15 @@ final class ScanSession {
     }
     void redraw(){if(owner!=null)owner.render();}
     void scan(boolean useRoot) {
+        scan(useRoot,false);
+    }
+    void scan(boolean useRoot,boolean basic) {
         if(running||saving||pending!=null||stopped)return;
-        running=true;deep=useRoot;tab=0;page=0;filter=-1;showAll=false;redraw();
+        running=true;deep=useRoot;tab=basic?1:0;page=0;filter=-1;showAll=false;redraw();
         worker.execute(()->{
             Probe result=new Probe(Probe.Status.NOT_RUN);
             if(useRoot){
-                try {result=Probe.run(ctx.getResources());}
+                try {result=Probe.run(ctx.getResources(),basic);}
                 catch(InterruptedException ex){Thread.currentThread().interrupt();return;}
                 catch(RuntimeException ex){result=new Probe(Probe.Status.ERROR);}
             }
@@ -52,7 +55,7 @@ final class ScanSession {
         });
     }
     void evidence(Uri uri) {
-        if(stopped||running||saving||pending!=null||last==null||!last.probe.hasInventory())return;
+        if(stopped||running||saving||pending!=null||last==null||!last.probe.hasInventory()||last.probe.basicOnly())return;
         final Review base=last;
         running=importing=true;tab=3;page=0;filter=-1;redraw();
         worker.execute(()->{

@@ -169,9 +169,53 @@ public class ScreenTest {
         assertTrue(report.contains("الروت يعمل"));
         assertTrue(report.contains("UID 0"));
         assertTrue(report.contains("SCAN-TIME"));
-        assertTrue(report.contains("1.1.0"));
+        assertTrue(report.contains("1.1.1"));
         assertFalse(report.contains("سياسة SELinux"));
         assertFalse(report.contains("لم تظهر مشكلات"));
+        c.pause().stop().destroy();
+    }
+    @Test @Config(qualifiers="ar-rSA-w360dp-h780dp-xhdpi")
+    public void recoverInventoryAndInterpretMessage()throws Exception{
+        java.nio.file.Path requests=Paths.get("work/requests");
+        Files.deleteIfExists(requests);
+        ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a=c.get(); ScanSession s=field(a,"session",ScanSession.class);waitDone(s);
+        View v=field(a,"scroll",ScrollView.class);
+        snap(v,"before",720,1550);
+        click(v,"تشخيص رسالة رفض تطبيق");
+        View d=dialog(a).getWindow().getDecorView();
+        snap(d,"message",665,1200);
+        EditText text=(EditText)find(d,"نص رسالة الرفض");
+        assertFalse(text.isSaveEnabled());
+        click(d,"تحليل الرسالة");assertNotNull(text.getError());
+        text.setText("PRIVATE Root detected");
+        click(d,"تحليل الرسالة");
+        assertEquals(0,text.length());
+        d=dialog(a).getWindow().getDecorView();
+        snap(d,"advice",665,1500);
+        assertFalse(new Report(s.last,false).text().contains("PRIVATE"));
+        click(d,"التحقق الرسمي من السلامة");
+        click(dialog(a).getWindow().getDecorView(),"إغلاق");
+        assertFalse(Files.exists(requests));
+        s.last=new Review(ReportTest.phone(),Probe.identityOnly(true,"SCAN-DATA"));a.render();
+        click(v,"استعادة فحص الإضافات");
+        click(dialog(a).getWindow().getDecorView(),"إلغاء");assertFalse(Files.exists(requests));
+        click(v,"الإضافات");
+        snap(v,"fix",720,1600);
+        click(v,"استعادة فحص الإضافات");
+        d=dialog(a).getWindow().getDecorView();snap(d,"recovery",665,1300);
+        click(d,"بدء الاستعادة بالروت");waitDone(s);
+        assertEquals(1,s.tab);assertTrue(s.last.probe.basicOnly());
+        assertEquals(9,s.last.probe.modules.size());assertEquals(1,Files.readAllLines(requests).size());
+        snap(v,"restored",720,1650);click(v,"التعارضات");
+        assertNull(find(v,"تحليل سجل اختياري"));
+        click(v,"بدء المقارنة بالروت");click(dialog(a).getWindow().getDecorView(),"طلب صلاحية الروت");
+        waitDone(s);
+        assertFalse(s.last.probe.basicOnly());assertTrue(s.last.fuse.deep);
+        assertEquals(2,Files.readAllLines(requests).size());
+        s.last=new Review(ReportTest.phone(),Probe.parse(Files.readString(Paths.get("work/fourteen"))));
+        a.render();click(v,"الإضافات");snap(v,"fourteen",720,1670);
+        assertNull(find(v,"عرض جميع الإضافات"));assertEquals(14,s.last.moduleRows(true).size());
         c.pause().stop().destroy();
     }
     @Test @Config(qualifiers="ar-rSA-w360dp-h780dp-xhdpi")

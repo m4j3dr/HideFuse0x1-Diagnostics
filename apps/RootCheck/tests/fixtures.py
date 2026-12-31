@@ -1,5 +1,8 @@
 import os, pathlib, subprocess, tempfile
 base=pathlib.Path("app/res/raw/diagnostic.sh").read_text()
+shell=os.environ.get("ROOTCHECK_TEST_SHELL","/bin/sh")
+assert base.count("# RC2_READ_ONLY_EXTENSIONS\n")==1
+assert "${result#*|}" not in base and "${result%%|*}" not in base
 with tempfile.TemporaryDirectory() as tmp:
     w=pathlib.Path(tmp)
     def write(t,v):
@@ -16,8 +19,9 @@ with tempfile.TemporaryDirectory() as tmp:
     write("bootcfg",'androidboot.serialno = "SECRET"\nandroidboot.warranty_bit = "0x01"\n')
     write("params","androidboot.warranty_bit=1 other=SECRET\n")
     write("mounts","tmpfs /tmp tmpfs rw 0 0\ndisk /data ext4 rw,nosuid,nodev 0 0\n")
-    def run():
-        t=subprocess.run(['/bin/sh'],input=fake,cwd=tmp,timeout=10,check=True,text=True,capture_output=True)
+    def run(basic=False):
+        script=fake.split("# RC2_READ_ONLY_EXTENSIONS\n")[0]+"exit 0\n" if basic else fake
+        t=subprocess.run([shell],input=script,cwd=tmp,timeout=40,check=True,text=True,capture_output=True)
         assert t.stderr=="", t.stderr
         assert "SECRET" not in t.stdout and "not_a_command" not in t.stdout
         return t.stdout
@@ -36,6 +40,12 @@ with tempfile.TemporaryDirectory() as tmp:
     write("testdata/modules/Big/module.prop","Z"*18000)
     (w/"testdata/modules/Link").symlink_to(w/"testdata/modules/OfflineMod",target_is_directory=True)
     result=run()
+    basic=run(True)
+    assert result.startswith(basic+"RC/2\n") and result.endswith("complete\n")
+    assert basic.endswith("end\n") and "knoxA=" not in basic and "owner=" not in basic
+    assert "owner=GoodMod\ndeclared=GoodMod\nscope=ok\n" in result
+    assert "owner=OfflineMod" not in result and "owner=OldMod" not in result
+    pathlib.Path("work/basic").write_text(basic)
     for check in ["uid=0","euid=0","policy=1","ready=1","data=rw","staged=1","inventory=partial","GoodMod|0|0|ok","OfflineMod|1|0|ok","OldMod|0|1|ok","BadVersion|0|0|version","BadID|0|0|mismatch","DosMod|0|0|lines","Big|0|0|unreadable","Blank|0|0|empty","NoDef|0|0|missing"]:
         assert check in result, (check,result)
     print(result)
@@ -85,3 +95,16 @@ with tempfile.TemporaryDirectory() as tmp:
     fake=fake.replace("uid=$(printf 0)","uid=$(printf 1033)")
     assert run()=="RC/1\nuid=1033\nend\n"
     print("Shell fixtures passed, including non-root stop, malformed metadata, privacy, symlinks and 128-module cap")
+
+    # One disabled, thirteen active. Run both modes against the same simulated tree.
+    fake=fake.replace("uid=$(printf 1033)","uid=$(printf 0)").replace("./testdata","./fourteen")
+    write("status","Name: sh\nUid:\t0 0 0 0\n")
+    for n in range(1,15):
+        write(f"fourteen/modules/Unit{n}/module.prop",f"id=Unit{n}\nname=SECRET\nversionCode=7\n")
+    write("fourteen/modules/Unit9/disable","")
+    full=run()
+    assert full.count("mod=")==14 and full.count("owner=")==13 and full.count("scope=ok\n")==13
+    assert "mod=Unit9|1|0|ok\n" in full and "owner=Unit9\n" not in full
+    assert full==run(True)+ "RC/2\n"+full.split("RC/2\n")[1]
+    pathlib.Path("work/fourteen").write_text(full)
+    print("Verified 14 installed, 13 enabled, one disabled in both modes using",shell)
